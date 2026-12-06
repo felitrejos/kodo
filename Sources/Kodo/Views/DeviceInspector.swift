@@ -26,11 +26,7 @@ struct DeviceInspector: View {
             if let details {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                     InspectorRow(label: "Connection", value: details.connection)
-                    GridRow {
-                        Text("Sample rate")
-                            .foregroundStyle(.secondary)
-                        SampleRatePicker(details: details, choose: setSampleRate)
-                    }
+                    InspectorRow(label: "Sample rate", value: kilohertz(details.sampleRate))
                     InspectorRow(label: "Format", value: format(details))
                     InspectorRow(label: "Channels", value: channels(details))
                     if let latency = details.reportedLatency {
@@ -117,16 +113,15 @@ struct DeviceInspector: View {
         return details.inputChannels > 0 ? "\(outputs) · \(details.inputChannels) in" : outputs
     }
 
+    private func kilohertz(_ rate: Double) -> String {
+        "\((rate / 1000).formatted(.number.precision(.fractionLength(0...1)))) kHz"
+    }
+
     private func milliseconds(_ seconds: Double) -> String {
         "\((seconds * 1000).formatted(.number.precision(.fractionLength(0)))) ms"
     }
 
     private func loadDetails() async {
-        details = DeviceDetails(device: output)
-    }
-
-    private func setSampleRate(_ rate: Double) {
-        model.setSampleRate(rate, for: output)
         details = DeviceDetails(device: output)
     }
 

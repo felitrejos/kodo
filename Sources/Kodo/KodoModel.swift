@@ -820,19 +820,6 @@ final class KodoModel {
         reconcileEngines()
     }
 
-    func setSampleRate(_ rate: Double, for output: AudioDevice) {
-        do {
-            try output.setNominalSampleRate(rate)
-        } catch {
-            problem = "\(output.name) can't switch to that sample rate right now."
-        }
-        // Engines settled on a shared rate when they started; let them settle again.
-        for (destination, slot) in slots where slot.engine.outputs.contains(output) {
-            slots[destination] = nil
-        }
-        reconcileEngines()
-    }
-
     // MARK: - App actions
 
     /// Takes the slider's position, 0 to 1, which covers twice the range for a boosted app.
