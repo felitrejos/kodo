@@ -1,5 +1,3 @@
-.build/
 build/
-.swiftpm/
 .DS_Store
-Controls/KodoControls.xcodeproj/
+Kodo.xcodeproj/

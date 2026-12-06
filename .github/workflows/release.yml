@@ -1,25 +1,32 @@
 name: Release
 
-# Every push to main publishes the version in Resources/Info.plist as a GitHub release,
-# unless that version is already released. To release, bump the version on dev and merge.
+# Every push to main publishes the version in project.yml as a GitHub release, unless that
+# version is already released. To release, bump the version on dev and merge.
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
   release:
-    runs-on: macos-26
+    needs: checks
+    runs-on: xcode-27
+    permissions:
+      contents: write
     env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v5
       - name: Check whether this version is new
         run: |
-          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" Resources/Info.plist)
+          version=$(awk '/MARKETING_VERSION:/ { gsub(/"/, "", $2); print $2; exit }' project.yml)
           echo "VERSION=$version" >> "$GITHUB_ENV"
           if gh release view "v$version" > /dev/null 2>&1; then
             echo "v$version is already released; nothing to do."
@@ -29,13 +36,10 @@ jobs:
           fi
       - name: Install XcodeGen
         if: env.NEW == 'true'
-        run: brew install xcodegen
-      - name: Test
-        if: env.NEW == 'true'
-        run: swift test
+        run: scripts/ci-xcodegen.sh "$RUNNER_TEMP"
       - name: Build the disk image
         if: env.NEW == 'true'
-        run: ./scripts/release.sh
+        run: scripts/release.sh
       - name: Publish the release
         if: env.NEW == 'true'
         run: |

@@ -687,7 +687,7 @@ static OSStatus GetPropertyData(AudioServerPlugInDriverRef driver, AudioObjectID
                 case kAudioDevicePropertyIcon: {
                     REQUIRE_SIZE(CFURLRef);
                     CFBundleRef bundle = CFBundleGetBundleWithIdentifier(CFSTR(kBundleID));
-                    CFURLRef icon = bundle != NULL ? CFBundleCopyResourceURL(bundle, CFSTR("Kodo"), CFSTR("icns"), NULL) : NULL;
+                    CFURLRef icon = bundle != NULL ? CFBundleCopyResourceURL(bundle, CFSTR("AppIcon"), CFSTR("icns"), NULL) : NULL;
                     if (icon == NULL) {
                         return kAudioHardwareUnspecifiedError;
                     }

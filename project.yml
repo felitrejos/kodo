@@ -1,0 +1,92 @@
+# XcodeGen spec for the whole app. Run `xcodegen generate` to make Kodo.xcodeproj.
+name: Kodo
+options:
+  deploymentTarget:
+    macOS: "26.0"
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    MARKETING_VERSION: "0.3.2"
+    CURRENT_PROJECT_VERSION: "7"
+targets:
+  Kodo:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Kodo
+      - path: Resources/AppIcon.icns
+    dependencies:
+      - target: KodoCore
+      - target: KodoDriver
+        copy:
+          destination: resources
+      - target: KodoControls
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+    scheme:
+      testTargets: [KodoCoreTests, KodoTests]
+  KodoCore:
+    type: library.static
+    platform: macOS
+    sources: [Sources/KodoCore]
+  KodoDriver:
+    type: bundle
+    platform: macOS
+    sources:
+      - path: Driver/KodoDriver.c
+      - path: Resources/AppIcon.icns
+    dependencies:
+      - sdk: CoreAudio.framework
+      - sdk: CoreFoundation.framework
+    settings:
+      base:
+        PRODUCT_NAME: Kodo
+        PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.driver
+        WRAPPER_EXTENSION: driver
+        INFOPLIST_FILE: Driver/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        WARNING_CFLAGS: [-Wall, -Wextra]
+  KodoControls:
+    type: app-extension
+    platform: macOS
+    sources:
+      - path: Controls
+        excludes: [Info.plist, KodoControls.entitlements]
+      - path: Sources/Kodo/Controls/SyncControlState.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.controls
+        PRODUCT_NAME: KodoControls
+        INFOPLIST_FILE: Controls/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Controls/KodoControls.entitlements
+  KodoCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/KodoCoreTests]
+    dependencies:
+      - target: KodoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.coretests
+        GENERATE_INFOPLIST_FILE: YES
+  KodoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/KodoTests
+      - path: Sources/Kodo
+        excludes: [KodoApp.swift]
+    dependencies:
+      - target: KodoCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.tests
+        GENERATE_INFOPLIST_FILE: YES

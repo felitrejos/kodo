@@ -184,7 +184,7 @@ Each step is a commit or a small series, merged only on your yes.
 9. **Identity:** glyph, app icon, README, screenshots.
 
 **Verification for every step:**
-- `swift test` / `xcodebuild test`.
+- `xcodebuild test`.
 - The build script.
 - Idle CPU and memory measured the same way as the baseline.
 - A manual check in the real app with the built-in speakers plus one Bluetooth speaker.

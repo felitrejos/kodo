@@ -7,7 +7,7 @@ import CoreAudio
 /// with its tap and plays the group, and passes the device's volume and mute on to it.
 enum KodoOutput {
     enum Status {
-        /// Built without the driver, as with `swift run`.
+        /// Built without the driver, as in the test bundle.
         case unavailable
         case notInstalled
         /// An older driver than the one in this copy of Kodo.

@@ -5,21 +5,22 @@ hood, and how changes get released.
 
 ## Building
 
-You need macOS 26, Xcode 26 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen)
-(`brew install xcodegen`) for the Control Center control.
+You need macOS 26, Xcode 27 (CI uses 27.2, and warnings are errors), and
+[XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46 (`brew install xcodegen`). `project.yml` describes the whole app: Kodo itself,
+its Sound output driver, its Control Center control, and the tests.
 
 ```bash
-./scripts/build-app.sh            # builds build/Kodo.app
+./scripts/build-app.sh            # builds build/Kodo.app for Apple silicon and Intel
 ./scripts/build-app.sh --install  # also copies it to /Applications
-swift test                        # runs the KodoCore and app tests
+xcodegen generate && xcodebuild -project Kodo.xcodeproj -scheme Kodo -destination platform=macOS test
 ```
 
-The app is ad-hoc signed, and macOS ties the system audio and microphone
+A local build is ad-hoc signed, and macOS ties the system audio and microphone
 permissions to the signature, so expect to grant them again after each rebuild.
 Only one copy of Kodo runs at a time; quit the installed one before opening a
 fresh build.
 
-To work on the menu, open `Package.swift` in Xcode. `MenuContent` has SwiftUI
+To work on the menu, run `xcodegen generate` and open `Kodo.xcodeproj`. `MenuContent` has SwiftUI
 previews driven by the sample data in `Sources/Kodo/Preview/PreviewData.swift`.
 
 Two flags help when something looks off, without touching any audio:
@@ -39,7 +40,8 @@ build/Kodo.app/Contents/MacOS/Kodo --list-apps     # apps with audio, and which 
 | `Sources/Kodo/Views` | The menu, one view per file, with shared sizes and timings in `Design.swift`. |
 | `Sources/Kodo/KodoModel.swift` | App state, and the logic that decides what the engine needs to run. |
 | `Driver` | The audio driver behind Kodo's entry in the Sound output list, in C. |
-| `Controls` | The Speaker Sync control for Control Center, an app extension. `project.yml` describes it for XcodeGen. |
+| `Controls` | The Speaker Sync control for Control Center, an app extension. |
+| `Tests` | `KodoCoreTests` for the signal processing, `KodoTests` for the app. |
 
 ## How it works
 
@@ -154,12 +156,12 @@ Work happens on `dev`, so branch from `dev` and open pull requests against it;
 every push there runs the tests. `main` only takes pull requests from `dev`
 whose tests pass.
 
-To release, bump `CFBundleShortVersionString` (and `CFBundleVersion`) in
-`Resources/Info.plist` on `dev`, then open a pull request to `main`:
+To release, bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in
+`project.yml` on `dev`, then open a pull request to `main`:
 
 ```bash
 gh pr create --base main --head dev --fill
 ```
 
-When it merges, CI builds `Kodo-<version>.dmg` and publishes it as a GitHub
-release. Merging without a version bump publishes nothing.
+When it merges, CI runs the tests, builds `Kodo-<version>.dmg` and publishes it
+as a GitHub release. Merging without a version bump publishes nothing.

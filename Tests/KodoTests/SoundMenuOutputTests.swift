@@ -1,5 +1,4 @@
 import Testing
-@testable import Kodo
 
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
