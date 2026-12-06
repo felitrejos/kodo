@@ -107,20 +107,22 @@ enum KodoOutput {
             }
         }
         guard status == 0 else {
-            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            // -128 is the password prompt's Cancel button.
-            throw message.contains("-128") ? KodoOutputError.cancelled : KodoOutputError.failed
+            throw failure(fromPromptError: String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
         }
+    }
+
+    /// -128 is the password prompt's Cancel button.
+    static func failure(fromPromptError message: String) -> any Error {
+        message.contains("(-128)") ? CancellationError() : KodoOutputError.failed
     }
 }
 
 enum KodoOutputError: LocalizedError {
-    case missing, cancelled, failed
+    case missing, failed
 
     var errorDescription: String? {
         switch self {
         case .missing: "This copy of Kodo doesn't include its output."
-        case .cancelled: nil
         case .failed: "Couldn't set up Kodo's output."
         }
     }

@@ -18,5 +18,9 @@ let package = Package(
             name: "KodoCoreTests",
             dependencies: ["KodoCore"]
         ),
+        .testTarget(
+            name: "KodoTests",
+            dependencies: ["Kodo"]
+        ),
     ]
 )

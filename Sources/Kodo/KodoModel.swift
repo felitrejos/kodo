@@ -497,7 +497,7 @@ final class KodoModel {
         runKodoOutputChange(KodoOutput.uninstall)
     }
 
-    private func runKodoOutputChange(_ change: @escaping @Sendable () async throws -> Void) {
+    func runKodoOutputChange(_ change: @escaping @Sendable () async throws -> Void) {
         guard !isInstallingKodoOutput else {
             return
         }
@@ -511,6 +511,7 @@ final class KodoModel {
             do {
                 try await change()
                 KodoOutput.relaunch()
+            } catch is CancellationError {
             } catch {
                 problem = error.localizedDescription
             }

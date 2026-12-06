@@ -11,7 +11,7 @@ You need macOS 26, Xcode 26 or later, and [XcodeGen](https://github.com/yonaskol
 ```bash
 ./scripts/build-app.sh            # builds build/Kodo.app
 ./scripts/build-app.sh --install  # also copies it to /Applications
-swift test                        # runs the KodoCore tests
+swift test                        # runs the KodoCore and app tests
 ```
 
 The app is ad-hoc signed, and macOS ties the system audio and microphone
