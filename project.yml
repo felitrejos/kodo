@@ -30,6 +30,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: Resources/Kodo.entitlements
+        ENABLE_HARDENED_RUNTIME: YES
     scheme:
       testTargets: [KodoCoreTests, KodoTests]
   KodoCore:

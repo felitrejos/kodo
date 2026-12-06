@@ -17,6 +17,8 @@ xcodegen generate && xcodebuild -project Kodo.xcodeproj -scheme Kodo -destinatio
 
 A local build is ad-hoc signed, and macOS ties the system audio and microphone
 permissions to the signature, so expect to grant them again after each rebuild.
+Releases are signed with Kodo's own certificate instead, so they keep their
+permissions from one version to the next.
 Only one copy of Kodo runs at a time; quit the installed one before opening a
 fresh build.
 
@@ -163,5 +165,15 @@ To release, bump `MARKETING_VERSION` (and `CURRENT_PROJECT_VERSION`) in
 gh pr create --base main --head dev --fill
 ```
 
-When it merges, CI runs the tests, builds `Kodo-<version>.dmg` and publishes it
+When it merges, CI runs the tests, builds `Kodo-<version>.dmg`, signs it with
+the Kodo Code Signing certificate from the repository's secrets, and publishes it
 as a GitHub release. Merging without a version bump publishes nothing.
+
+The certificate is self-signed and the same for every release, which is what
+lets macOS keep Kodo's permissions across updates. The release job imports it
+from the secrets `KODO_SIGNING_P12` (the .p12, base64) and
+`KODO_SIGNING_P12_PASSWORD` into a temporary keychain and passes that keychain
+to `scripts/release.sh`. The script checks the signed app against
+`scripts/app.requirement`, which pins the certificate's SHA-1. A new
+certificate means updating that file and the secrets, and every Mac then asks
+for Kodo's permissions again.

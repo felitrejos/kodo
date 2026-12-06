@@ -37,9 +37,31 @@ jobs:
       - name: Install XcodeGen
         if: env.NEW == 'true'
         run: scripts/ci-xcodegen.sh "$RUNNER_TEMP"
-      - name: Build the disk image
+      - name: Import the signing identity
         if: env.NEW == 'true'
-        run: scripts/release.sh
+        env:
+          P12: ${{ secrets.KODO_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.KODO_SIGNING_P12_PASSWORD }}
+        run: |
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          printf %s "$P12" | base64 --decode > "$RUNNER_TEMP/signing.p12"
+          password=${P12_PASSWORD//\\/\\\\}
+          password=${password//\"/\\\"}
+          on_stdin() { printf '%s\n' "$1" | security -q -i; }
+          on_stdin "create-keychain -p \"$password\" \"$keychain\""
+          security set-keychain-settings -lut 21600 "$keychain"
+          on_stdin "unlock-keychain -p \"$password\" \"$keychain\""
+          on_stdin "import \"$RUNNER_TEMP/signing.p12\" -k \"$keychain\" -f pkcs12 -P \"$password\" -T /usr/bin/codesign"
+          on_stdin "set-key-partition-list -S apple-tool:,apple: -s -k \"$password\" \"$keychain\"" >/dev/null
+          security find-identity -v -p codesigning "$keychain" | grep -q '"Kodo Code Signing"'
+      - name: Build, sign and package the disk image
+        if: env.NEW == 'true'
+        run: scripts/release.sh "$RUNNER_TEMP/signing.keychain-db"
+      - name: Remove the signing identity
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/signing.p12"
+          [ ! -e "$RUNNER_TEMP/signing.keychain-db" ] || security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
       - name: Publish the release
         if: env.NEW == 'true'
         run: |
