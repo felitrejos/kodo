@@ -1,8 +1,8 @@
 import AppKit
 
-/// Asks at launch, until you answer, whether to add Kodo to the Sound menu, or to update it
-/// there when this copy of Kodo carries a newer driver. Also says when a change fails, since
-/// it may have been asked for here or from the icon's menu, far from the panel.
+/// Asks at launch, until you answer, whether to update Kodo in the Sound menu when this copy
+/// of Kodo carries a newer driver. Also says when a change fails, since it may have been
+/// asked for here or from the icon's menu, far from the panel.
 @MainActor
 enum SoundMenuPrompt {
     static func askIfNeeded(_ soundMenu: SoundMenuDriver) {
@@ -14,17 +14,11 @@ enum SoundMenuPrompt {
     }
 
     private static func ask(_ soundMenu: SoundMenuDriver) {
-        guard let offer = soundMenu.offer else {
+        guard soundMenu.offersUpdate else {
             return
         }
-        let (title, message, button) = switch offer {
-        case .add:
-            ("Add Kodo to your Sound menu?", "Then you can pick Kodo in the Sound menu or Control Center to play your group of speakers, and its slider turns them all up and down.", "Add")
-        case .update:
-            ("Update Kodo in your Sound menu?", "This version of Kodo comes with a newer Sound menu driver.", "Update")
-        }
-        let answer = show(title, message + " Kodo asks for your password, then restarts.", buttons: [button, "Not Now"])
-        soundMenu.dismissOffer()
+        let answer = show("Update Kodo in your Sound menu?", "This version of Kodo comes with a newer Sound menu driver. Kodo asks for your password, then restarts.", buttons: ["Update", "Not Now"])
+        soundMenu.skipUpdate()
         if answer == .alertFirstButtonReturn {
             soundMenu.install()
         }

@@ -36,14 +36,14 @@ struct SoundMenuDriverTests {
         #expect(reported == ["Couldn't set up Kodo's output."])
     }
 
-    @Test func kodoOffersToJoinTheSoundMenuUntilAnsweredEvenWithSyncOff() {
-        let model = PreviewData.model(isSyncOn: false, kodoOutputStatus: .notInstalled)
-        #expect(model.soundMenu.offer == .add)
-        model.soundMenu.dismissOffer()
-        #expect(model.soundMenu.offer == nil)
-    }
-
-    @Test func nothingIsOfferedOnceKodoIsInstalled() {
-        #expect(PreviewData.model(kodoOutputStatus: .installed).soundMenu.offer == nil)
+    @Test func launchAsksOnlyToUpdateAnOutdatedDriverUntilAnswered() {
+        #expect(!PreviewData.model(kodoOutputStatus: .notInstalled).soundMenu.offersUpdate)
+        #expect(!PreviewData.model(kodoOutputStatus: .installed).soundMenu.offersUpdate)
+        var settings = PreviewData.settings
+        settings.skippedDriverVersion = "an older version"
+        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: [], settings: settings, isSyncOn: false, defaultOutputID: PreviewData.speakers.id, kodoOutputStatus: .outdated)
+        #expect(model.soundMenu.offersUpdate)
+        model.soundMenu.skipUpdate()
+        #expect(!model.soundMenu.offersUpdate)
     }
 }

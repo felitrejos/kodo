@@ -46,8 +46,7 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         return menu
     }
 
-    /// Offered whenever Kodo isn't in the Sound menu or its driver is out of date, whatever
-    /// the answer at launch was.
+    /// Offered whenever Kodo isn't in the Sound menu or its driver is out of date.
     private var soundMenuTitle: String? {
         switch model.soundMenu.status {
         case .notInstalled: "Add Kodo to Sound Menu…"

@@ -138,9 +138,9 @@ moves back to the speaker you used before.
 
 **Why does adding Kodo to the Sound list ask for my password?**
 Kodo's entry there comes from a small audio driver, which lives in a system
-folder. Kodo offers to add it the first time it opens; if you said Not Now,
-right-click Kodo's menu bar icon and choose **Add Kodo to Sound Menu…**, or click
-**Add…** under Sound Menu in Settings. **Remove…** there takes it out again.
+folder. To add it, right-click Kodo's menu bar icon and choose **Add Kodo to
+Sound Menu…**, or click **Add…** under Sound Menu in Settings. **Remove…** there
+takes it out again.
 Either way, your audio pauses for a second while macOS reloads its drivers.
 
 ## The name

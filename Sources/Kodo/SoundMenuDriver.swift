@@ -6,10 +6,6 @@ import Observation
 @MainActor
 @Observable
 final class SoundMenuDriver {
-    enum Offer {
-        case add, update
-    }
-
     private(set) var status: KodoOutput.Status
     private(set) var isInstalling = false
     /// Told when adding, updating or removing fails, with what went wrong.
@@ -38,29 +34,15 @@ final class SoundMenuDriver {
         return true
     }
 
-    /// What to ask about the Sound list at launch, until you answer: adding Kodo, and updating
-    /// it when this copy of Kodo carries a newer driver.
-    var offer: Offer? {
-        switch status {
-        case .notInstalled:
-            store.settings.declinedSoundMenu ? nil : .add
-        case .outdated:
-            store.settings.skippedDriverVersion != KodoOutput.bundledVersion ? .update : nil
-        case .installed, .unavailable:
-            nil
-        }
+    /// Whether to ask at launch, until you answer, to update Kodo in the Sound list: it's
+    /// there, and this copy of Kodo carries a newer driver.
+    var offersUpdate: Bool {
+        status == .outdated && store.settings.skippedDriverVersion != KodoOutput.bundledVersion
     }
 
-    /// Stops asking about the current offer at launch, whatever the answer was.
-    func dismissOffer() {
-        switch offer {
-        case .add:
-            store.settings.declinedSoundMenu = true
-        case .update:
-            store.settings.skippedDriverVersion = KodoOutput.bundledVersion
-        case nil:
-            break
-        }
+    /// Stops asking about this version's update at launch, whatever the answer was.
+    func skipUpdate() {
+        store.settings.skippedDriverVersion = KodoOutput.bundledVersion
     }
 
     /// Adds or updates Kodo's driver, then restarts Kodo. After the restart Kodo plays through
@@ -74,8 +56,6 @@ final class SoundMenuDriver {
     }
 
     func remove() {
-        // You took it out on purpose, so don't offer it again; Settings can still add it.
-        store.settings.declinedSoundMenu = true
         rooms.leaveKodoOutput()
         run(KodoOutput.uninstall)
     }

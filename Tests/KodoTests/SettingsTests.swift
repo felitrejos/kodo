@@ -62,15 +62,15 @@ struct SettingsTests {
         defaults.removePersistentDomain(forName: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SettingsStore(defaults: defaults)
-        store.settings.declinedSoundMenu = true
+        store.settings.skippedDriverVersion = "2"
         store.settings.syncEnabled = true
-        #expect(!KodoSettings.load(from: defaults).declinedSoundMenu)
+        #expect(KodoSettings.load(from: defaults).skippedDriverVersion == nil)
         let deadline = ContinuousClock.now + .seconds(5)
-        while !KodoSettings.load(from: defaults).declinedSoundMenu, ContinuousClock.now < deadline {
+        while KodoSettings.load(from: defaults).skippedDriverVersion == nil, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(50))
         }
         let saved = KodoSettings.load(from: defaults)
-        #expect(saved.declinedSoundMenu)
+        #expect(saved.skippedDriverVersion == "2")
         #expect(saved.syncEnabled)
     }
 
@@ -79,8 +79,8 @@ struct SettingsTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SettingsStore(defaults: defaults)
-        store.settings.declinedSoundMenu = true
+        store.settings.skippedDriverVersion = "2"
         store.saveNow()
-        #expect(KodoSettings.load(from: defaults).declinedSoundMenu)
+        #expect(KodoSettings.load(from: defaults).skippedDriverVersion == "2")
     }
 }

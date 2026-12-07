@@ -27,8 +27,6 @@ struct KodoSettings: Codable, Equatable {
     /// The real speaker the Mac played through before you picked Kodo in Sound, to go back
     /// to when Sync turns off.
     var lastOutputUID: String?
-    /// You said Not Now to adding Kodo to the Sound list.
-    var declinedSoundMenu = false
     /// The driver version you said Not Now to updating to.
     var skippedDriverVersion: String?
 
@@ -40,7 +38,7 @@ struct KodoSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
-        case appVolumes, mutedApps, appRoutes, hiddenApps, kodoVolumes, kodoMutes, lastOutputUID, declinedSoundMenu, skippedDriverVersion
+        case appVolumes, mutedApps, appRoutes, hiddenApps, kodoVolumes, kodoMutes, lastOutputUID, skippedDriverVersion
         // From before groups existed, read once to build the first group.
         case selectedOutputs, measurements, trims, calibratedAt
     }
@@ -69,7 +67,6 @@ struct KodoSettings: Codable, Equatable {
         kodoVolumes = try container.decodeIfPresent([String: Float].self, forKey: .kodoVolumes) ?? [:]
         kodoMutes = try container.decodeIfPresent(Set<String>.self, forKey: .kodoMutes) ?? []
         lastOutputUID = try container.decodeIfPresent(String.self, forKey: .lastOutputUID)
-        declinedSoundMenu = try container.decodeIfPresent(Bool.self, forKey: .declinedSoundMenu) ?? false
         skippedDriverVersion = try container.decodeIfPresent(String.self, forKey: .skippedDriverVersion)
     }
 
@@ -86,7 +83,6 @@ struct KodoSettings: Codable, Equatable {
         try container.encode(kodoVolumes, forKey: .kodoVolumes)
         try container.encode(kodoMutes, forKey: .kodoMutes)
         try container.encodeIfPresent(lastOutputUID, forKey: .lastOutputUID)
-        try container.encode(declinedSoundMenu, forKey: .declinedSoundMenu)
         try container.encodeIfPresent(skippedDriverVersion, forKey: .skippedDriverVersion)
     }
 
