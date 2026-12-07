@@ -121,7 +121,7 @@ struct RoomsTests {
     @Test func aSpeakerWithoutItsOwnVolumeIsSetInKodosMix() {
         let model = PreviewData.model()
         let display = PreviewData.display
-        model.devices.setHidden(false, for: display)
+        model.devices.show(display)
         model.rooms.choose(display)
         #expect(model.rooms.gains == [display.uid: 1])
         var changes: [AudioChange] = []

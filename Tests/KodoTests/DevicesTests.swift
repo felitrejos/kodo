@@ -10,20 +10,21 @@ struct DevicesTests {
         let model = PreviewData.model()
         var changes: [AudioChange] = []
         model.devices.changed = { changes.append($0) }
-        model.devices.setHidden(true, for: klipsch)
+        model.devices.hide(klipsch)
         #expect(changes == [.engines])
         #expect(model.rooms.activeOutputs == [speakers])
         #expect(!model.devices.listedOutputs.contains(klipsch))
-        #expect(!model.devices.routableOutputs.contains(klipsch))
-        model.devices.showsHiddenOutputs = true
-        #expect(model.devices.listedOutputs.contains(klipsch))
+        #expect(model.devices.hiddenOutputs == [klipsch, PreviewData.display])
     }
 
-    @Test func showingHiddenSpeakersEndsWhenNoneAreLeft() {
+    @Test func showingAHiddenSpeakerPutsItBackInItsGroup() {
         let model = PreviewData.model()
-        model.devices.showsHiddenOutputs = true
-        model.devices.setHidden(false, for: PreviewData.display)
-        #expect(model.devices.hiddenOutputCount == 0)
-        #expect(!model.devices.showsHiddenOutputs)
+        model.devices.hide(klipsch)
+        var changes: [AudioChange] = []
+        model.devices.changed = { changes.append($0) }
+        model.devices.show(klipsch)
+        #expect(changes == [.engines])
+        #expect(model.devices.hiddenOutputs == [PreviewData.display])
+        #expect(model.rooms.activeOutputs == [speakers, klipsch])
     }
 }

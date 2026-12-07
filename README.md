@@ -69,14 +69,14 @@ Center or the menu bar through Edit Controls.
 like Control Center's: click a speaker to play through it, and slide to set its
 volume.
 
-**Know your devices.** Hover over a speaker and click ⓘ to see how it's
-connected, its sample rate and format, and how Kodo keeps it in step. If a
-speaker keeps cutting out, Kodo says so and suggests what to try. Hide the
-devices you never use.
+**Know your devices.** Right-click a speaker and choose Details… to see how
+it's connected, its sample rate and format, and how Kodo keeps it in step. If a
+speaker keeps cutting out, Kodo says so and suggests what to try.
 
 **Stays out of the way.** Kodo lives in the menu bar as a little taiko drum
-that shows at a glance whether Sync is on. Hide the apps and devices you never
-want to see, and Kodo remembers everything between launches.
+that shows at a glance whether Sync is on. Right-click the apps and devices you
+never want to see to hide them; Settings brings them back. Kodo remembers
+everything between launches.
 
 <p align="center">
   <picture>

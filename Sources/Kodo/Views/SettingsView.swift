@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Kodo's Settings window: what it does at login and its entry in the Sound menu.
+/// Kodo's Settings window: what it does at login, what you hid, and its entry in the Sound menu.
 struct SettingsView: View {
     let model: KodoModel
 
     var body: some View {
         Form {
             Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
+            hiddenSection
             soundMenuSection
             if let problem = model.problems.current {
                 ProblemLabel(problem: problem)
@@ -15,6 +16,30 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var hiddenSection: some View {
+        let outputs = model.devices.hiddenOutputs
+        let apps = model.mixer.hiddenApps
+        if !outputs.isEmpty || !apps.isEmpty {
+            Section {
+                ForEach(outputs) { output in
+                    LabeledContent(output.name) {
+                        Button("Show") { model.devices.show(output) }
+                    }
+                }
+                ForEach(apps, id: \.id) { app in
+                    LabeledContent(app.name) {
+                        Button("Show") { model.mixer.show(appID: app.id) }
+                    }
+                }
+            } header: {
+                Text("Hidden")
+            } footer: {
+                Text("Hidden speakers and apps stay out of the menu, and Kodo leaves them alone.")
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 
     @ViewBuilder private var soundMenuSection: some View {
@@ -54,5 +79,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView(model: PreviewData.model(kodoOutputStatus: .installed))
+    SettingsView(model: PreviewData.model(kodoOutputStatus: .installed, hiddenApps: ["Zoom"]))
 }

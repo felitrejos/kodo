@@ -40,6 +40,18 @@ struct SettingsTests {
         #expect(Set(loaded.appVolumes.keys) == ["Quiet", "Muted", "Routed"])
     }
 
+    @Test func aNewLaunchForgetsWhatWasSetForAHiddenApp() throws {
+        var settings = KodoSettings()
+        settings.hiddenApps = ["Hidden"]
+        settings.appVolumes = ["Hidden": 0.3, "Shown": 0.3]
+        settings.mutedApps = ["Hidden", "Shown"]
+        settings.appRoutes = ["Hidden": "klipsch", "Shown": "klipsch"]
+        settings.tidyForLaunch()
+        #expect(Set(settings.appVolumes.keys) == ["Shown"])
+        #expect(settings.mutedApps == ["Shown"])
+        #expect(Set(settings.appRoutes.keys) == ["Shown"])
+    }
+
     @Test func changesAreWrittenOnceTheyHaveBeenStillForAMoment() async throws {
         let suiteName = "KodoTests.changesAreWrittenOnceTheyHaveBeenStillForAMoment"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

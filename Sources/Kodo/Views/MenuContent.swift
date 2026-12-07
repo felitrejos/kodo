@@ -74,11 +74,6 @@ struct MenuContent: View {
         if model.rooms.isSyncOn {
             AlignRow(model: model, highlight: $highlight)
         }
-        if model.devices.hiddenOutputCount > 0 {
-            footer(model.devices.showsHiddenOutputs ? "Hide Hidden Speakers" : "Show \(model.devices.hiddenOutputCount) Hidden") {
-                model.devices.showsHiddenOutputs.toggle()
-            }
-        }
     }
 
     @ViewBuilder private var apps: some View {
@@ -92,11 +87,6 @@ struct MenuContent: View {
         }
         ForEach(apps) { app in
             AppRow(model: model, app: app, highlight: $highlight)
-        }
-        if model.mixer.hiddenAppCount > 0 {
-            footer(model.mixer.showsHiddenApps ? "Hide Hidden Apps" : "Show \(model.mixer.hiddenAppCount) Hidden") {
-                model.mixer.showsHiddenApps.toggle()
-            }
         }
     }
 
@@ -173,17 +163,6 @@ struct MenuContent: View {
             .padding(.horizontal, Design.rowInset)
             .padding(.top, 10)
             .padding(.bottom, 2)
-    }
-
-    private func footer(_ title: String, toggle: @escaping () -> Void) -> some View {
-        Button(title) {
-            withAnimation(Design.animation(reducingMotion: reduceMotion), toggle)
-        }
-        .buttonStyle(.plain)
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, Design.rowInset)
-        .padding(.vertical, Design.rowVerticalPadding)
     }
 }
 

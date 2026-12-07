@@ -69,7 +69,7 @@ final class Rooms {
 
     /// The group's speakers that are connected right now, in the order Core Audio lists them.
     var activeOutputs: [AudioDevice] {
-        devices.outputs.filter { group.outputs.contains($0.uid) && !devices.isHidden($0) }
+        devices.listedOutputs.filter { group.outputs.contains($0.uid) }
     }
 
     var needsCalibration: Bool {

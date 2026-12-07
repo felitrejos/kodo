@@ -10,7 +10,7 @@ struct RouteMenu: View {
             Text(model.rooms.isSyncOn ? "Speaker Sync" : "Mac Output")
                 .tag(String?.none)
             Divider()
-            ForEach(model.devices.routableOutputs) { output in
+            ForEach(model.devices.listedOutputs) { output in
                 Label(output.name, systemImage: output.symbolName)
                     .tag(Optional(output.uid))
             }
@@ -19,6 +19,6 @@ struct RouteMenu: View {
     }
 
     private func choose(_ uid: String?) {
-        model.mixer.setRoute(model.devices.routableOutputs.first { $0.uid == uid }, for: app)
+        model.mixer.setRoute(model.devices.listedOutputs.first { $0.uid == uid }, for: app)
     }
 }

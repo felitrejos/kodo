@@ -13,24 +13,28 @@ struct MixerTests {
         #expect(model.mixer.visibleApps.map(\.name) == ["Dia", "Discord", "Music", "Zoom"])
     }
 
-    @Test func aHiddenAppShowsOnlyWhileAskedFor() throws {
+    @Test func aHiddenAppWaitsInSettingsUntilShown() throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)
-        model.mixer.setHidden(true, for: dia)
+        model.mixer.hide(dia)
         #expect(!model.mixer.visibleApps.contains(dia))
-        #expect(model.mixer.hiddenAppCount == 1)
-        model.mixer.showsHiddenApps = true
+        #expect(model.mixer.hiddenApps.map(\.name) == ["Dia"])
+        model.mixer.show(appID: dia.id)
         #expect(model.mixer.visibleApps.contains(dia))
-        model.mixer.setHidden(false, for: dia)
-        #expect(!model.mixer.showsHiddenApps)
+        #expect(model.mixer.hiddenApps.isEmpty)
+    }
+
+    @Test func hiddenAppsAreListedByNameWhileRunningOrInstalled() {
+        let model = PreviewData.model(hiddenApps: ["com.apple.Music", "com.example.gone", "Dia"])
+        #expect(model.mixer.hiddenApps.map(\.name) == ["Dia", "Music"])
     }
 
     @Test func hidingAnAppPutsItBackToNormal() throws {
         let model = PreviewData.model()
         let zoom = try app("Zoom", in: model)
         let discord = try app("Discord", in: model)
-        model.mixer.setHidden(true, for: zoom)
-        model.mixer.setHidden(true, for: discord)
+        model.mixer.hide(zoom)
+        model.mixer.hide(discord)
         #expect(model.mixer.route(for: zoom) == nil)
         #expect(model.mixer.volume(for: discord) == 1)
         #expect(!model.mixer.isMuted(discord))
@@ -121,7 +125,7 @@ struct MixerTests {
         model.mixer.toggleMute(music)
         #expect(changes == [.engines])
         changes = []
-        model.mixer.setHidden(true, for: zoom)
+        model.mixer.hide(zoom)
         #expect(changes == [.engines])
     }
 

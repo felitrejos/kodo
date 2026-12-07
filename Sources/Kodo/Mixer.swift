@@ -9,7 +9,6 @@ import Observation
 final class Mixer {
     /// Every app with an audio connection, playing or not.
     private(set) var apps: [AudioApp] = []
-    var showsHiddenApps = false
     /// Apps that played long enough to be listed. Observed, and changing only when an app
     /// joins or leaves, so the menu redraws exactly then. Not the listing itself, which
     /// changes with every start and stop.
@@ -167,21 +166,29 @@ final class Mixer {
     // MARK: - State for the menu
 
     /// Apps worth a row: playing for more than a moment, played in the last few minutes, or
-    /// adjusted. Hidden apps only while you ask to see them.
+    /// adjusted. Never the ones you hid.
     var visibleApps: [AudioApp] {
         apps.filter { app in
-            guard showsHiddenApps || !isHidden(app) else {
-                return false
-            }
-            return isAdjusted(app) || listedApps.contains(app.id)
+            !isHidden(app) && (isAdjusted(app) || listedApps.contains(app.id))
         }
             .sorted { lhs, rhs in
                 lhs.isPlaying != rhs.isPlaying ? lhs.isPlaying : lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
             }
     }
 
-    var hiddenAppCount: Int {
-        apps.filter(isHidden).count
+    /// Apps you hid that are running or installed, for Settings to bring back.
+    var hiddenApps: [(id: String, name: String)] {
+        store.settings.hiddenApps
+            .compactMap { id in name(ofApp: id).map { (id, $0) } }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// A running app's name, or else the name of the app installed with that bundle ID.
+    private func name(ofApp id: String) -> String? {
+        if let app = apps.first(where: { $0.id == id }) {
+            return app.name
+        }
+        return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.deletingPathExtension().lastPathComponent
     }
 
     /// The app's gain, from 0 to `VolumeScale.maximum`.
@@ -193,7 +200,7 @@ final class Mixer {
         store.settings.mutedApps.contains(app.id)
     }
 
-    func isHidden(_ app: AudioApp) -> Bool {
+    private func isHidden(_ app: AudioApp) -> Bool {
         store.settings.hiddenApps.contains(app.id)
     }
 
@@ -202,7 +209,7 @@ final class Mixer {
         guard let uid = store.settings.appRoutes[app.id] else {
             return nil
         }
-        return devices.routableOutputs.first { $0.uid == uid }
+        return devices.listedOutputs.first { $0.uid == uid }
     }
 
     func sliderValue(for app: AudioApp) -> Double {
@@ -270,16 +277,14 @@ final class Mixer {
     }
 
     /// Hides an app from the menu and puts it back to normal, so Kodo leaves it alone.
-    func setHidden(_ hidden: Bool, for app: AudioApp) {
-        if hidden {
-            store.settings.hiddenApps.insert(app.id)
-            reset(app)
-        } else {
-            store.settings.hiddenApps.remove(app.id)
-        }
-        if hiddenAppCount == 0 {
-            showsHiddenApps = false
-        }
+    func hide(_ app: AudioApp) {
+        store.settings.hiddenApps.insert(app.id)
+        reset(app)
+    }
+
+    /// Lists a hidden app in the menu again.
+    func show(appID: String) {
+        store.settings.hiddenApps.remove(appID)
     }
 
     /// Puts the app back to normal: full volume, unmuted, played wherever Kodo plays.

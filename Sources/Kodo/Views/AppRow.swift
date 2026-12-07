@@ -42,7 +42,7 @@ struct AppRow: View {
                 onChange: setVolume)
                 .frame(width: Design.sliderWidth)
         }
-        .opacity(app.isPlaying && !model.mixer.isHidden(app) ? 1 : 0.6)
+        .opacity(app.isPlaying ? 1 : 0.6)
         .panelRow(Self.id(app), highlight: $highlight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(app.name), \(detail ?? "playing")")
@@ -51,21 +51,18 @@ struct AppRow: View {
         .accessibilityAdjustableAction(adjust)
         .accessibilityActions {
             Button(model.mixer.isMuted(app) ? "Unmute" : "Mute", action: toggleMute)
-            Button(model.mixer.isHidden(app) ? "Show in Kodo" : "Hide App", action: toggleHidden)
+            Button("Hide App", action: hide)
         }
         .contextMenu {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
             }
             Divider()
-            Button(model.mixer.isHidden(app) ? "Show in Kodo" : "Hide App", systemImage: model.mixer.isHidden(app) ? "eye" : "eye.slash", action: toggleHidden)
+            Button("Hide App", systemImage: "eye.slash", action: hide)
         }
     }
 
     private var detail: String? {
-        if model.mixer.isHidden(app) {
-            return "Hidden"
-        }
         if let route = model.mixer.route(for: app) {
             return "On \(route.name)"
         }
@@ -84,9 +81,9 @@ struct AppRow: View {
         model.mixer.changeVolume(of: app, by: direction == .increment ? Design.volumeStep : -Design.volumeStep)
     }
 
-    private func toggleHidden() {
+    private func hide() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.mixer.setHidden(!model.mixer.isHidden(app), for: app)
+            model.mixer.hide(app)
         }
     }
 }

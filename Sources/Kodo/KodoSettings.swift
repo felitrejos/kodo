@@ -108,14 +108,17 @@ struct KodoSettings: Codable, Equatable {
 
     /// Drops what shouldn't carry over into a new launch: alignments whose runs disagreed
     /// wildly, from before results had to agree, where the approximate alignment is safer;
-    /// and apps left at full volume and otherwise untouched, which Kodo shouldn't capture.
+    /// apps left at full volume and otherwise untouched, which Kodo shouldn't capture; and
+    /// anything set for an app you hid, which Kodo leaves alone.
     mutating func tidyForLaunch() {
         for index in groups.indices {
             groups[index].measurements = groups[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
         }
         appVolumes = appVolumes.filter { id, volume in
-            !Self.isFullVolume(volume) || mutedApps.contains(id) || appRoutes[id] != nil
+            !hiddenApps.contains(id) && (!Self.isFullVolume(volume) || mutedApps.contains(id) || appRoutes[id] != nil)
         }
+        mutedApps.subtract(hiddenApps)
+        appRoutes = appRoutes.filter { !hiddenApps.contains($0.key) }
     }
 
     static func load(from defaults: UserDefaults) -> KodoSettings {

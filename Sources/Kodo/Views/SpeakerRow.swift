@@ -27,7 +27,7 @@ struct SpeakerRow: View {
             .lineLimit(1)
             .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(model.devices.isHidden(output) ? 0.5 : isActive ? 1 : 0.7)
+            .opacity(isActive ? 1 : 0.7)
             if let volume = model.rooms.volume(for: output) {
                 CapsuleSlider(
                     value: Double(volume),
@@ -53,14 +53,14 @@ struct SpeakerRow: View {
                 Button(model.rooms.isMuted(output) ? "Unmute" : "Mute", action: toggleMute)
             }
             Button("Details", action: showInspector)
-            Button(model.devices.isHidden(output) ? "Show in Kodo" : "Hide from Kodo", action: toggleHidden)
+            Button("Hide from Kodo", action: hide)
         }
         .popover(isPresented: $showsInspector, arrowEdge: .leading) {
             DeviceInspector(model: model, output: output)
         }
         .contextMenu {
             Button("Details…", systemImage: "info.circle", action: showInspector)
-            Button(model.devices.isHidden(output) ? "Show in Kodo" : "Hide from Kodo", systemImage: model.devices.isHidden(output) ? "eye" : "eye.slash", action: toggleHidden)
+            Button("Hide from Kodo", systemImage: "eye.slash", action: hide)
         }
         .animation(Design.animation(reducingMotion: reduceMotion), value: isActive)
     }
@@ -89,9 +89,6 @@ struct SpeakerRow: View {
     }
 
     private var detail: String {
-        if model.devices.isHidden(output) {
-            return "Hidden"
-        }
         if isCuttingOut {
             return "\(output.kindDescription) · cutting out"
         }
@@ -126,9 +123,9 @@ struct SpeakerRow: View {
         model.rooms.changeVolume(of: output, by: Float(direction == .increment ? Design.volumeStep : -Design.volumeStep))
     }
 
-    private func toggleHidden() {
+    private func hide() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.devices.setHidden(!model.devices.isHidden(output), for: output)
+            model.devices.hide(output)
         }
     }
 }

@@ -51,11 +51,6 @@ struct DeviceInspector: View {
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             }
-
-            Divider()
-            Toggle("Hide from Kodo", isOn: Binding(get: { model.devices.isHidden(output) }, set: { model.devices.setHidden($0, for: output) }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
         }
         .padding(16)
         .frame(width: 280)

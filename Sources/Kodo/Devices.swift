@@ -16,7 +16,6 @@ final class Devices {
     /// for every output while the menu shows them.
     private(set) var hardwareVolumes: [AudioObjectID: Float] = [:]
     private(set) var hardwareMutes: [AudioObjectID: Bool] = [:]
-    var showsHiddenOutputs = false
 
     private let store: SettingsStore
     /// Fixed sample outputs, whose IDs mean nothing to Core Audio.
@@ -76,33 +75,29 @@ final class Devices {
 
     // MARK: - The list
 
-    /// Outputs to list: everything connected, minus the ones you hid.
+    /// Outputs Kodo lists and can send apps to: everything connected, minus the ones you hid.
     var listedOutputs: [AudioDevice] {
-        outputs.filter { showsHiddenOutputs || !isHidden($0) }
-    }
-
-    /// Outputs an app can be sent to.
-    var routableOutputs: [AudioDevice] {
         outputs.filter { !isHidden($0) }
     }
 
-    var hiddenOutputCount: Int {
-        outputs.filter(isHidden).count
+    /// Connected outputs you hid, for Settings to bring back.
+    var hiddenOutputs: [AudioDevice] {
+        outputs.filter(isHidden)
     }
 
-    func isHidden(_ output: AudioDevice) -> Bool {
+    private func isHidden(_ output: AudioDevice) -> Bool {
         store.settings.hiddenOutputs.contains(output.uid)
     }
 
-    func setHidden(_ hidden: Bool, for output: AudioDevice) {
-        if hidden {
-            store.settings.hiddenOutputs.insert(output.uid)
-        } else {
-            store.settings.hiddenOutputs.remove(output.uid)
-        }
-        if hiddenOutputCount == 0 {
-            showsHiddenOutputs = false
-        }
+    /// Takes a speaker out of the menu, its group and app routes.
+    func hide(_ output: AudioDevice) {
+        store.settings.hiddenOutputs.insert(output.uid)
+        changed(.engines)
+    }
+
+    /// Lists a hidden speaker again, back in its group and app routes.
+    func show(_ output: AudioDevice) {
+        store.settings.hiddenOutputs.remove(output.uid)
         changed(.engines)
     }
 
