@@ -39,6 +39,7 @@ build/Kodo.app/Contents/MacOS/Kodo --list-apps     # apps with audio, and which 
 | `Sources/KodoCore` | Signal processing with no Core Audio: the chirp, the cross-correlation that finds it, the delay line, and the alignment math. Unit tested. |
 | `Sources/Kodo/Audio` | Core Audio: devices, process taps, the aggregate engine, and its real-time renderer. |
 | `Sources/Kodo/Apps` | Finding which apps play audio, with helper processes grouped under their app. |
+| `Sources/Kodo/Shell` | The menu bar icon and the panel under it. |
 | `Sources/Kodo/Views` | The menu, one view per file, with shared sizes and timings in `Design.swift`. |
 | `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Fine-tune and Keep in Sync), `SoundMenuDriver`, `Problems` (the message the menu shows) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
 | `Driver` | The audio driver behind Kodo's entry in the Sound output list, in C. |
@@ -141,12 +142,13 @@ over one buffer, so the moves don't click.
 - Core Audio dictionary flags are numbers, as the headers document. A Swift
   `Bool` bridges to a `CFBoolean`, which some keys silently ignore.
 - One type per file, and SwiftUI uses only macOS 26 APIs, Liquid Glass included.
-- Keep the menu cheap. The menu bar panel measures and animates its own size on
-  every SwiftUI update, so anything that changes on a timer redraws the whole
-  panel; a repeating SwiftUI animation once kept Kodo at 20% CPU. Put
-  continuous animation in AppKit, as `PlayingIndicator` does, and let nothing
-  move while the menu is closed (`KodoModel.isMenuOpen`). With the menu closed,
-  Kodo should sit well under 1% CPU while Sync plays.
+- Keep the menu cheap. The panel's SwiftUI view exists only while the panel is
+  open (`MenuBarController` builds it on open and drops it on close), so nothing
+  in it can cost anything while it's closed. While it's open, keep SwiftUI state
+  that changes on a timer out of it; a repeating SwiftUI animation once kept
+  Kodo at 20% CPU. Put continuous animation in AppKit layers, as
+  `PlayingIndicator` does. With the menu closed, Kodo should sit well under 1%
+  CPU while Sync plays.
 - Listen, don't poll. Apps, playback, devices and levels all reach Kodo through
   Core Audio listeners and the list of running apps, so an idle Kodo with the
   menu closed wakes for nothing. The only repeating timers are the dropout check

@@ -7,6 +7,8 @@ enum Design {
     static let cardSpacing: CGFloat = 10
     static let cardPadding: CGFloat = 12
     static let cardCornerRadius: CGFloat = 18
+    /// Concentric with the cards inside it.
+    static let panelCornerRadius = cardCornerRadius + outerPadding
     static let rowSpacing: CGFloat = 8
     static let chipSize: CGFloat = 30
     static let appIconSize: CGFloat = 28

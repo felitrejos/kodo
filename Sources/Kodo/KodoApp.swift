@@ -38,19 +38,20 @@ struct KodoApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra {
-            MenuContent(model: delegate.model)
-        } label: {
-            Image(nsImage: MenuBarIcon.image(delegate.model.rooms.menuBarStyle))
-                .accessibilityLabel("Kodo")
+        Settings {
+            EmptyView()
         }
-        .menuBarExtraStyle(.window)
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = KodoModel()
+    private var menuBar: MenuBarController?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        menuBar = MenuBarController(model: model)
+    }
 
     /// The Speaker Sync control in Control Center switches Sync with a `kodo://` link.
     func application(_ application: NSApplication, open urls: [URL]) {

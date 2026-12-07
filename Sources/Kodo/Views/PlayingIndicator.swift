@@ -1,21 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// A small waveform that moves while an app is making sound.
-///
-/// The animation runs in an AppKit image view rather than in SwiftUI. The menu bar panel
-/// measures and animates its own size on every SwiftUI update, so a SwiftUI animation, even
-/// one stepping five times a second, kept the whole panel redrawing at about 20% CPU. An
-/// AppKit symbol effect plays on its own layer and never touches SwiftUI.
+/// A small waveform that moves while an app is making sound. The animation is an AppKit
+/// symbol effect on its own layer, so it never makes SwiftUI redraw the panel.
 struct PlayingIndicator: View {
     let isPlaying: Bool
-    /// Off while the menu is closed, since the hidden window would keep drawing.
-    var animates = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        WaveformView(isAnimating: isPlaying && animates && !reduceMotion)
+        WaveformView(isAnimating: isPlaying && !reduceMotion)
             .fixedSize()
             .opacity(isPlaying ? 1 : 0)
             .accessibilityLabel("Playing")

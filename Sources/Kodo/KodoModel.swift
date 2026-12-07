@@ -18,16 +18,12 @@ final class KodoModel {
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
 
-    /// Whether the menu is showing. While it's open Kodo follows every speaker's level; while
-    /// it's closed nothing animates, since there's nothing to show.
-    private(set) var isMenuOpen = false
+    /// Whether the menu is showing. While it's open Kodo follows every speaker's level.
+    @ObservationIgnored private var isMenuOpen = false
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
     @ObservationIgnored private var publishedControlState: SyncControlState?
-    private let isPreview: Bool
-
-    private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodoOutputStatus: KodoOutput.Status, isPreview: Bool) {
-        self.isPreview = isPreview
+    private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodoOutputStatus: KodoOutput.Status) {
         self.store = store
         self.devices = devices
         problems = Problems()
@@ -41,7 +37,7 @@ final class KodoModel {
     /// Kodo on this Mac's audio, with the settings saved last time.
     convenience init() {
         let store = SettingsStore(defaults: .standard)
-        self.init(store: store, devices: Devices(store: store), apps: [], kodoOutputStatus: KodoOutput.status, isPreview: false)
+        self.init(store: store, devices: Devices(store: store), apps: [], kodoOutputStatus: KodoOutput.status)
         startUp()
     }
 
@@ -51,7 +47,7 @@ final class KodoModel {
         settings.syncEnabled = isSyncOn
         let store = SettingsStore(preview: settings)
         let devices = Devices(preview: previewOutputs, defaultOutputID: defaultOutputID, store: store)
-        self.init(store: store, devices: devices, apps: apps, kodoOutputStatus: kodoOutputStatus, isPreview: true)
+        self.init(store: store, devices: devices, apps: apps, kodoOutputStatus: kodoOutputStatus)
     }
 
     private func startUp() {
@@ -96,7 +92,7 @@ final class KodoModel {
     }
 
     func setMenuOpen(_ open: Bool) {
-        guard open != isMenuOpen, !isPreview else {
+        guard open != isMenuOpen else {
             return
         }
         isMenuOpen = open

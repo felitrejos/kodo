@@ -24,21 +24,18 @@ struct MenuContent: View {
             }
         }
         .padding(Design.outerPadding)
-        .frame(width: Design.menuWidth)
         .animation(Design.animation, value: model.rooms.isSyncOn)
-        .onAppear { model.setMenuOpen(true) }
-        .onDisappear { model.setMenuOpen(false) }
     }
 }
 
 #Preview("Sync on") {
-    MenuContent(model: PreviewData.model())
+    PanelView { MenuContent(model: PreviewData.model()) }
 }
 
 #Preview("Sound menu offer") {
-    MenuContent(model: PreviewData.model(kodoOutputStatus: .notInstalled))
+    PanelView { MenuContent(model: PreviewData.model(kodoOutputStatus: .notInstalled)) }
 }
 
 #Preview("Sync off") {
-    MenuContent(model: PreviewData.model(isSyncOn: false))
+    PanelView { MenuContent(model: PreviewData.model(isSyncOn: false)) }
 }
