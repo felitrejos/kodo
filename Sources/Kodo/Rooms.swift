@@ -76,13 +76,13 @@ final class Rooms {
         activeOutputs.count > 1 && activeOutputs.contains { measurements[$0.uid] == nil }
     }
 
-    /// The menu bar drum: solid while Sync plays, outlined otherwise, slashed when muted.
+    /// The menu bar drum: solid while Sync plays, dimmed otherwise, slashed when muted.
     var menuBarStyle: MenuBarIcon.Style {
         if isSyncPlaying {
-            return activeOutputs.allSatisfy(isMuted) ? .muted : .filled
+            return activeOutputs.allSatisfy(isMuted) ? .muted : .solid
         }
         let output = devices.outputs.first { $0.id == devices.defaultOutputID }
-        return output.map(isMuted) == true ? .muted : .outlined
+        return output.map(isMuted) == true ? .muted : .dimmed
     }
 
     /// The speaker the group follows: its clock drives the others. Kodo picks the wireless

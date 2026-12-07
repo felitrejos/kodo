@@ -15,7 +15,7 @@ struct SpeakerSyncControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: SyncControlState.kind, provider: Provider()) { state in
             ControlWidgetToggle("Speaker Sync", isOn: state.isOn, action: SetSpeakerSync()) { isOn in
-                Label(isOn ? state.groupName : "Off", image: "taiko")
+                Label(isOn ? state.groupName : "Off", image: "kodo")
             }
         }
         .displayName("Speaker Sync")

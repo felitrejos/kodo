@@ -40,7 +40,7 @@ final class MenuBarController: NSObject {
         Task { [rooms = model.rooms] in
             var shown: MenuBarIcon.Style?
             for await style in Observations({ rooms.menuBarStyle }) where style != shown {
-                button.image = MenuBarIcon.image(style)
+                MenuBarIcon.show(style, on: button)
                 shown = style
             }
         }

@@ -19,6 +19,7 @@ targets:
     sources:
       - path: Sources/Kodo
       - path: Resources/AppIcon.icns
+      - path: Resources/Symbols.xcassets
     dependencies:
       - target: KodoCore
       - target: KodoDriver
@@ -62,6 +63,7 @@ targets:
       - path: Controls
         excludes: [Info.plist, KodoControls.entitlements]
       - path: Sources/Kodo/Controls/SyncControlState.swift
+      - path: Resources/Symbols.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.controls
@@ -86,6 +88,7 @@ targets:
       - path: Tests/KodoTests
       - path: Sources/Kodo
         excludes: [KodoApp.swift]
+      - path: Resources/Symbols.xcassets
     dependencies:
       - target: KodoCore
     settings:

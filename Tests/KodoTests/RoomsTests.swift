@@ -146,7 +146,7 @@ struct RoomsTests {
         model.rooms.setVolume(0.3, for: display)
         #expect(model.devices.kodoGains == [display.uid: 0.3])
         #expect(changes == [.engines, .mix])
-        #expect(model.rooms.menuBarStyle == .outlined)
+        #expect(model.rooms.menuBarStyle == .dimmed)
         model.rooms.toggleMute(display)
         #expect(model.rooms.isMuted(display))
         #expect(model.rooms.menuBarStyle == .muted)
@@ -195,13 +195,13 @@ struct RoomsTests {
 
     @Test func theMenuBarIconFollowsSyncAndMute() {
         let model = PreviewData.model()
-        #expect(model.rooms.menuBarStyle == .filled)
+        #expect(model.rooms.menuBarStyle == .solid)
         model.rooms.toggleMute(speakers)
         model.rooms.toggleMute(klipsch)
         #expect(model.rooms.menuBarStyle == .muted)
 
         let off = PreviewData.model(isSyncOn: false)
-        #expect(off.rooms.menuBarStyle == .outlined)
+        #expect(off.rooms.menuBarStyle == .dimmed)
         off.rooms.toggleMute(klipsch)
         #expect(off.rooms.menuBarStyle == .muted)
     }
