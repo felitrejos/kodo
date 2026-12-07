@@ -79,7 +79,7 @@ One focus, so the icon earns its place every day:
 ## The new panel (left click)
 
 ```
-Living Room · 2 in sync                      ← status line, like "2 waiting on you"
+Speaker Sync                          [on]   ← like Wi-Fi's header; a grey note only when Sync needs you
   🔈 MacBook Pro Speakers     ──────●─────    plain rows, no cards
   🔊 Klipsch KD-400           ────●───────    subtitle: "waits 19 ms" / "cutting out"
   ○  AirPods Pro              Bluetooth       not in the room, dimmed
@@ -90,7 +90,7 @@ Apps
 ```
 
 - **Clicks:** click a speaker to add it to or remove it from the room. Drag or scroll to set volume. Right-click a row for Details, Play Through…, Hide.
-- **Look:** Magi's grid. 360 pt wide; title3 semibold status line; body titles; secondary subheadline subtitles; monospaced digits; soft-pill hover; no lines between sections; a single glass surface.
+- **Look:** Magi's grid. 360 pt wide; a semibold body-size heading, like Wi-Fi's and Bluetooth's; body titles; secondary subheadline subtitles; monospaced digits; soft-pill hover; no lines between sections; a single glass surface.
 - **Playing indicator:** Apple-style bars bouncing on a fixed loop, drawn by Core Animation, so they cost Kodo next to nothing and exist only while the panel is open. Never driven by the audio: metering every app's sound just to draw it would bring back the CPU cost the earlier versions had. Still under Reduce Motion.
 - **Keyboard:** arrows move between rows, left and right change volume, Return toggles, Escape closes.
 

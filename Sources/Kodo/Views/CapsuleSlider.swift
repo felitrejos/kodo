@@ -86,6 +86,8 @@ struct CapsuleSlider: View {
 }
 
 /// The speaker inside a slider's fill: gray on the white fill, red and slashed when muted.
+/// The muted glyph sits centered, and the playing one starts at the same edge, so the speaker
+/// stays put and its waves reach to the right.
 private struct MuteGlyph: View {
     let isMuted: Bool
     let level: Double
@@ -93,17 +95,22 @@ private struct MuteGlyph: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: isMuted ? nil : level)
-                .resizable()
-                .scaledToFit()
-                .fontWeight(.semibold)
-                .frame(height: 10)
-                .foregroundStyle(isMuted ? Color.red : Color.black.opacity(0.6))
-                .contentTransition(.symbolEffect(.replace))
+            speaker("speaker.slash.fill")
+                .hidden()
+                .overlay(alignment: .leading) {
+                    speaker(isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill", level: isMuted ? nil : level)
+                        .foregroundStyle(isMuted ? Color.red : Color.black.opacity(0.6))
+                        .contentTransition(.symbolEffect(.replace))
+                }
                 .frame(width: Design.sliderHeight, height: Design.sliderHeight)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
         .help(isMuted ? "Unmute" : "Mute")
+    }
+
+    private func speaker(_ name: String, level: Double? = nil) -> some View {
+        Image(systemName: name, variableValue: level)
+            .font(.system(size: 8, weight: .semibold))
     }
 }

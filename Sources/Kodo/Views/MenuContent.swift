@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The panel: the room's status, its speakers, then the apps playing. The arrow keys move
+/// The panel: the Speaker Sync switch, the speakers, then the apps playing. The arrow keys move
 /// between rows and change their volume, Return toggles a row and Escape closes the panel.
 struct MenuContent: View {
     let model: KodoModel
@@ -43,20 +43,28 @@ struct MenuContent: View {
             .scrollEdgeEffectStyle(.hard, for: .bottom)
         }
         .animation(Design.animation(reducingMotion: reduceMotion), value: model.rooms.isSyncOn)
+        .animation(Design.animation(reducingMotion: reduceMotion), value: Self.note(for: model.rooms))
     }
 
     private var heading: some View {
         HStack(spacing: 8) {
-            Text(status)
-                .font(.title3.weight(.semibold))
-                .lineLimit(1)
-                .contentTransition(.opacity)
-                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Speaker Sync")
+                    .font(.body.weight(.semibold))
+                if let note = Self.note(for: model.rooms) {
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityHidden(true)
             Spacer(minLength: 8)
             Toggle("Speaker Sync", isOn: Binding(get: { model.rooms.isSyncEnabled }, set: { model.rooms.setSyncOn($0) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
+                .accessibilityHint(Self.note(for: model.rooms) ?? "")
         }
         .padding(.horizontal, Design.headingInset)
         .frame(minHeight: Design.headingHeight)
@@ -131,23 +139,15 @@ struct MenuContent: View {
         return .handled
     }
 
-    /// The room's name and how it's doing, like "Living Room · 2 in sync".
-    private var status: String {
-        "\(model.rooms.group.name) · \(roomState)"
-    }
-
-    private var roomState: String {
-        if model.rooms.isSyncPaused {
-            return "Waiting for its speakers"
+    /// What Sync needs from you, shown under the heading; nothing while all is well.
+    static func note(for rooms: Rooms) -> String? {
+        if rooms.isSyncPaused {
+            return "Waiting for the speakers in \(rooms.group.name)"
         }
-        guard model.rooms.isSyncOn else {
-            return "Sync off"
+        if rooms.isSyncOn && rooms.activeOutputs.isEmpty {
+            return "Choose speakers below"
         }
-        switch model.rooms.activeOutputs.count {
-        case 0: return "Choose its speakers"
-        case 1: return "1 speaker"
-        case let count: return "\(count) in sync"
-        }
+        return nil
     }
 
     private func section(_ title: String) -> some View {
