@@ -78,9 +78,9 @@ it's connected, its sample rate and format, and how Kodo keeps it in step. If a
 speaker keeps cutting out, Kodo says so and suggests what to try.
 
 **Stays out of the way.** Kodo lives in the menu bar as a drum cut into
-slices: solid while Sync plays, dimmed when it doesn't, and slashed when muted.
-Right-click the apps and devices you never want to see to hide them; Settings
-brings them back. Kodo remembers everything between launches.
+slices, with a slash through it when what you hear is muted. Right-click the
+apps and devices you never want to see to hide them; Settings brings them back.
+Kodo remembers everything between launches.
 
 <p align="center">
   <picture>

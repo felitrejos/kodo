@@ -76,13 +76,13 @@ final class Rooms {
         activeOutputs.count > 1 && activeOutputs.contains { measurements[$0.uid] == nil }
     }
 
-    /// The menu bar drum: solid while Sync plays, dimmed otherwise, slashed when muted.
-    var menuBarStyle: MenuBarIcon.Style {
+    /// Everything you hear is muted: every speaker Sync plays, or the Mac's output.
+    var isSoundMuted: Bool {
         if isSyncPlaying {
-            return activeOutputs.allSatisfy(isMuted) ? .muted : .solid
+            return activeOutputs.allSatisfy(isMuted)
         }
         let output = devices.outputs.first { $0.id == devices.defaultOutputID }
-        return output.map(isMuted) == true ? .muted : .dimmed
+        return output.map(isMuted) == true
     }
 
     /// The speaker the group follows: its clock drives the others. Kodo picks the wireless

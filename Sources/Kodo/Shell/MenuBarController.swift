@@ -38,10 +38,10 @@ final class MenuBarController: NSObject {
         panel.opensSettings = { [weak self] in self?.openSettings() }
         iconMenu.opensSettings = { [weak self] in self?.openSettings() }
         Task { [rooms = model.rooms] in
-            var shown: MenuBarIcon.Style?
-            for await style in Observations({ rooms.menuBarStyle }) where style != shown {
-                MenuBarIcon.show(style, on: button)
-                shown = style
+            var shown: Bool?
+            for await muted in Observations({ rooms.isSoundMuted }) where muted != shown {
+                MenuBarIcon.show(muted: muted, on: button)
+                shown = muted
             }
         }
     }

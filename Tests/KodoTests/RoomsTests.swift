@@ -146,10 +146,10 @@ struct RoomsTests {
         model.rooms.setVolume(0.3, for: display)
         #expect(model.devices.kodoGains == [display.uid: 0.3])
         #expect(changes == [.engines, .mix])
-        #expect(model.rooms.menuBarStyle == .dimmed)
+        #expect(!model.rooms.isSoundMuted)
         model.rooms.toggleMute(display)
         #expect(model.rooms.isMuted(display))
-        #expect(model.rooms.menuBarStyle == .muted)
+        #expect(model.rooms.isSoundMuted)
     }
 
     @Test func aMonitorKeepsOneVolumeInEveryRoom() {
@@ -193,17 +193,17 @@ struct RoomsTests {
         #expect(!model.rooms.isMuted(klipsch))
     }
 
-    @Test func theMenuBarIconFollowsSyncAndMute() {
+    @Test func soundIsMutedOnlyWhenEverythingYouHearIs() {
         let model = PreviewData.model()
-        #expect(model.rooms.menuBarStyle == .solid)
         model.rooms.toggleMute(speakers)
+        #expect(!model.rooms.isSoundMuted)
         model.rooms.toggleMute(klipsch)
-        #expect(model.rooms.menuBarStyle == .muted)
+        #expect(model.rooms.isSoundMuted)
 
         let off = PreviewData.model(isSyncOn: false)
-        #expect(off.rooms.menuBarStyle == .dimmed)
+        #expect(!off.rooms.isSoundMuted)
         off.rooms.toggleMute(klipsch)
-        #expect(off.rooms.menuBarStyle == .muted)
+        #expect(off.rooms.isSoundMuted)
     }
 
     @Test func eachActionTellsTheAudioWhatChanged() {

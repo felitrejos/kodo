@@ -121,7 +121,7 @@ What they share, and what Kodo takes from it:
 
 Their marks are other studios' work, so Kodo's is original and only shares the style. Chosen: **Barrel in slices** (`assets/brand/recipe.json`): the barrel's bulging sides from two overlapping circles, flat top and bottom, five 2-unit cuts on a 48 grid. Wordmark in Space Grotesk 600. Palette: ink #16121f, paper #f6f1ec, coral accent #ff6a4d. Deliverables:
 - **The app icon**, made in Icon Composer: the white sliced drum on a grainy dark-to-coral gradient, with light, dark and tinted variants.
-- **The menu bar glyph**: the same sliced drum as a custom symbol, like Magi's `orbit`. Solid while Sync plays, dimmed when it doesn't, slashed when muted. Nothing animates in the bar.
+- **The menu bar glyph**: the same sliced drum as a custom symbol, like Magi's `orbit`. Always solid, with a slash only when what you hear is muted: dimming read as "disabled". Nothing animates in the bar.
 - **A new README and screenshots** once the panel is in place.
 
 Where the sliced barrel now lives, replacing the old drum everywhere:
