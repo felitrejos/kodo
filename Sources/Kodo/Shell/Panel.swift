@@ -37,13 +37,12 @@ final class Panel: NSPanel {
         return true
     }
 
-    /// Hangs the panel from the icon down to the bottom of its screen. The clear part below
-    /// the content lets clicks through.
-    func place(below icon: NSRect, on screen: NSScreen) {
-        let visible = screen.visibleFrame
-        let x = min(icon.minX, visible.maxX - Design.menuWidth) - Self.margin
+    /// Hangs the panel from the icon, tall enough for `height` of content and its shadow. The
+    /// clear part below shorter content lets clicks through.
+    func place(below icon: NSRect, height: CGFloat, on screen: NSScreen) {
+        let x = min(icon.minX, screen.visibleFrame.maxX - Design.menuWidth) - Self.margin
         setFrame(
-            NSRect(x: x, y: visible.minY, width: Design.menuWidth + 2 * Self.margin, height: icon.minY - visible.minY),
+            NSRect(x: x, y: icon.minY - height - Self.margin, width: Design.menuWidth + 2 * Self.margin, height: height + Self.margin),
             display: true)
     }
 }

@@ -1,21 +1,21 @@
 import SwiftUI
 
 /// The one-time offer to add Kodo to the Sound list, or to update it.
-struct SoundMenuOfferCard: View {
+struct SoundMenuOffer: View {
     let model: KodoModel
     let offer: SoundMenuDriver.Offer
 
     var body: some View {
-        Card {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 Image(nsImage: MenuBarIcon.image(.filled))
                     .renderingMode(.template)
                     .foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                        .font(.callout.weight(.semibold))
+                        .font(.body.weight(.semibold))
                     Text(message)
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -24,7 +24,7 @@ struct SoundMenuOfferCard: View {
                 Spacer()
                 if model.soundMenu.isInstalling {
                     Text("Waiting for your password…")
-                        .font(.caption)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 } else {
                     Button("Not Now") { model.soundMenu.decline() }

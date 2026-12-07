@@ -3,43 +3,30 @@ import SwiftUI
 struct AppRow: View {
     let model: KodoModel
     let app: AudioApp
-
-    @State private var isHovering = false
+    @Binding var highlight: String?
 
     var body: some View {
         HStack(spacing: 10) {
             Image(nsImage: app.icon)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: Design.appIconSize, height: Design.appIconSize)
+                .frame(width: Design.symbolSize, height: Design.symbolSize)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(app.name)
-                    .lineLimit(1)
-                // The detail line says what's special about the app; otherwise it shows the
-                // app playing, which leaves the whole name line for the name.
-                if let detail {
-                    Text(detail)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    PlayingIndicator(isPlaying: app.isPlaying)
-                }
+                Text(detail ?? "Playing")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .opacity(detail == nil ? 0 : 1)
+                    .overlay(alignment: .leading) {
+                        if detail == nil {
+                            PlayingBars()
+                        }
+                    }
             }
-            .layoutPriority(1)
-            Spacer(minLength: 4)
-            Menu("Play \(app.name) Through", systemImage: model.mixer.route(for: app)?.symbolName ?? "arrow.triangle.branch") {
-                RouteMenu(model: model, app: app)
-            }
-            .labelStyle(.iconOnly)
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .foregroundStyle(.secondary)
-            .fixedSize()
-            .opacity(isHovering || model.mixer.route(for: app) != nil ? 1 : 0)
-            .help("Choose where \(app.name) plays")
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
             CapsuleSlider(
                 title: app.name,
                 value: model.mixer.sliderValue(for: app),
@@ -48,11 +35,10 @@ struct AppRow: View {
                 onToggleMute: toggleMute,
                 marker: model.mixer.isBoosted(app) ? 0.5 : nil,
                 onChange: setVolume)
-            .frame(width: Design.appSliderWidth)
+                .frame(width: Design.sliderWidth)
         }
         .opacity(app.isPlaying && !model.mixer.isHidden(app) ? 1 : 0.6)
-        .contentShape(.rect)
-        .onHover(perform: setHovering)
+        .panelRow("app \(app.id)", highlight: $highlight)
         .contextMenu {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
@@ -83,10 +69,6 @@ struct AppRow: View {
 
     private func setVolume(_ position: Double) {
         model.mixer.setSliderValue(position, for: app)
-    }
-
-    private func setHovering(_ hovering: Bool) {
-        isHovering = hovering
     }
 
     private func reset() {

@@ -10,8 +10,7 @@ struct DeviceInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                DeviceChip(title: output.name, symbol: output.symbolName, isActive: model.rooms.isActive(output), action: {})
-                    .allowsHitTesting(false)
+                SpeakerSymbol(symbol: output.symbolName, isActive: model.rooms.isActive(output))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(output.name)
                         .font(.headline)

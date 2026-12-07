@@ -139,7 +139,7 @@ Every place the old drum appears, all replaced by the sliced barrel:
 - `Sources/Kodo/Views/MenuBarIcon.swift`: the menu bar glyph drawn in code, in three styles (filled, outlined, muted). It becomes the custom symbol set.
 - `Resources/AppIcon.icns`: the app icon, which `scripts/build-app.sh` also copies onto the Sound-menu driver. It becomes the Icon Composer icon.
 - `Controls/Assets.xcassets/taiko.symbolset`: the Control Center Speaker Sync glyph.
-- `Sources/Kodo/Views/SoundMenuOfferCard.swift`: reuses the menu bar drum.
+- `Sources/Kodo/Views/SoundMenuOffer.swift`: reuses the menu bar drum.
 - `README.md`: `assets/logo.png` at the top, and the "little taiko drum" wording.
 
 ## Engineering plan

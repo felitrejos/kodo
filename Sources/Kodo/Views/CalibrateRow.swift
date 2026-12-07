@@ -1,38 +1,50 @@
 import SwiftUI
 
+/// Fine-tune: timing each speaker with a chirp and the Mac's microphone.
 struct CalibrateRow: View {
     let model: KodoModel
+    @Binding var highlight: String?
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
+            Image(systemName: "waveform.badge.mic")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: Design.symbolSize, height: Design.symbolSize)
+                .accessibilityHidden(true)
             if let progress = model.alignment.calibration {
-                ProgressView(value: progress.fraction)
-                    .controlSize(.small)
-                    .frame(width: 60)
-                Text(progress.output.isEmpty ? "Getting ready…" : "Listening to \(progress.output)…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(progress.output.isEmpty ? "Getting ready…" : "Listening to \(progress.output)…")
+                        .lineLimit(1)
+                    ProgressView(value: progress.fraction)
+                        .controlSize(.mini)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 Button("Cancel", action: cancel)
                     .controlSize(.small)
             } else {
-                Text(note)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer()
-                Button("Fine-tune", systemImage: "waveform.badge.mic", action: calibrate)
-                    .controlSize(.small)
-                    .buttonStyle(.glass)
-                    .disabled(model.rooms.activeOutputs.count < 2)
-                    .help("Times each speaker with a short chirp and your Mac's microphone, for an exact match")
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Fine-tune")
+                    Text(note)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .opacity(canCalibrate || model.alignment.calibration != nil ? 1 : 0.6)
+        .panelRow("fine-tune", highlight: $highlight)
+        .onTapGesture(perform: calibrate)
+        .help("Times each speaker with a short chirp and your Mac's microphone, for an exact match")
+    }
+
+    private var canCalibrate: Bool {
+        model.rooms.activeOutputs.count >= 2
     }
 
     private var note: String {
-        if model.rooms.activeOutputs.count < 2 {
+        if !canCalibrate {
             return "Add another speaker to sync"
         }
         // Sync already works from what each speaker reports about itself; measuring is the
@@ -51,6 +63,9 @@ struct CalibrateRow: View {
     }
 
     private func calibrate() {
+        guard canCalibrate else {
+            return
+        }
         model.alignment.calibrate()
     }
 

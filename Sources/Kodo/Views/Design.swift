@@ -1,19 +1,20 @@
 import SwiftUI
 
-/// Shared measurements and timings, so every part of the menu feels like one piece.
+/// Shared measurements and timings, so every part of the menu feels like one piece. The grid
+/// is Magi's: rows sit 16 pt in from the glass, half from the list and half from the row.
 enum Design {
-    static let menuWidth: CGFloat = 340
-    static let outerPadding: CGFloat = 12
-    static let cardSpacing: CGFloat = 10
-    static let cardPadding: CGFloat = 12
-    static let cardCornerRadius: CGFloat = 18
-    /// Concentric with the cards inside it.
-    static let panelCornerRadius = cardCornerRadius + outerPadding
-    static let rowSpacing: CGFloat = 8
-    static let chipSize: CGFloat = 30
-    static let appIconSize: CGFloat = 28
-    static let sliderHeight: CGFloat = 24
-    /// Narrower than a speaker's, so app names get the room they need.
-    static let appSliderWidth: CGFloat = 124
+    static let menuWidth: CGFloat = 360
+    static let panelCornerRadius: CGFloat = 16
+    static let maxPanelHeight: CGFloat = 560
+    static let maxPanelScreenShare: CGFloat = 0.7
+    static let headingHeight: CGFloat = 48
+    static let rowHeight: CGFloat = 40
+    static let headingInset: CGFloat = 16
+    static let listInset: CGFloat = 8
+    static let rowInset: CGFloat = 8
+    static let rowVerticalPadding: CGFloat = 6
+    static let symbolSize: CGFloat = 22
+    static let sliderWidth: CGFloat = 120
+    static let sliderHeight: CGFloat = 20
     static let animation = Animation.snappy(duration: 0.25)
 }

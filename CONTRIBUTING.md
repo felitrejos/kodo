@@ -147,7 +147,7 @@ over one buffer, so the moves don't click.
   in it can cost anything while it's closed. While it's open, keep SwiftUI state
   that changes on a timer out of it; a repeating SwiftUI animation once kept
   Kodo at 20% CPU. Put continuous animation in AppKit layers, as
-  `PlayingIndicator` does. With the menu closed, Kodo should sit well under 1%
+  `PlayingBars` does. With the menu closed, Kodo should sit well under 1%
   CPU while Sync plays.
 - Listen, don't poll. Apps, playback, devices and levels all reach Kodo through
   Core Audio listeners and the list of running apps, so an idle Kodo with the
