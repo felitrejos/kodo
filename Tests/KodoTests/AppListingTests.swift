@@ -31,6 +31,31 @@ struct AppListingTests {
         #expect(listing.listed == ["music"])
     }
 
+    @Test func anAppOnItsWayToARowSaysWhen() {
+        var listing = AppListing()
+        listing.update([music(playing: true)], at: start)
+        #expect(listing.nextListing == start + AppListing.playingToBeListed)
+        listing.update([music(playing: true)], at: start + AppListing.playingToBeListed)
+        #expect(listing.nextListing == nil)
+    }
+
+    @Test func anAppPlayingLongerThanAPauseLastsKeepsItsRow() {
+        var listing = AppListing()
+        listing.update([music(playing: true)], at: start)
+        listing.update([music(playing: true)], at: start + AppListing.playingToBeListed)
+        listing.update([music(playing: true)], at: start + AppListing.pausedAppLinger * 2)
+        #expect(listing.listed == ["music"])
+    }
+
+    @Test func anAppThatQuitsStartsAgainWhenItComesBack() {
+        var listing = AppListing()
+        listing.update([music(playing: true)], at: start)
+        listing.update([], at: start + 1)
+        listing.update([music(playing: true)], at: start + 1.5)
+        listing.update([music(playing: true)], at: start + 3)
+        #expect(listing.listed.isEmpty)
+    }
+
     @Test func aPausedAppKeepsItsRowForAWhile() {
         var listing = AppListing(listing: ["music"], at: start)
         listing.update([music(playing: false)], at: start + AppListing.pausedAppLinger - 1)

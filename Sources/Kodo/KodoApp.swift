@@ -8,7 +8,7 @@ enum Entry {
             return
         }
         if CommandLine.arguments.contains("--list-apps") {
-            for app in AudioAppCatalog.current() {
+            for app in AudioAppCatalog.scan().apps {
                 print("\(app.isPlaying ? "▶︎" : " ") \(app.name) — \(app.id), processes \(app.processes)")
             }
             return

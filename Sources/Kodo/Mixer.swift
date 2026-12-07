@@ -1,5 +1,5 @@
+import AppKit
 import CoreAudio
-import Foundation
 import Observation
 
 /// Every app with an audio connection, and the volume, mute, boost and speaker you gave it.
@@ -10,13 +10,24 @@ final class Mixer {
     private(set) var apps: [AudioApp] = []
     var showsHiddenApps = false
     /// Apps that played long enough to be listed. Observed, and changing only when an app
-    /// joins or leaves, so the menu redraws exactly then. Not the listing itself, which ticks
-    /// every second while anything plays.
+    /// joins or leaves, so the menu redraws exactly then. Not the listing itself, which
+    /// changes with every start and stop.
     private var listedApps: Set<String> = []
 
     /// Told when a change needs the engines to catch up.
     @ObservationIgnored var changed: (AudioChange) -> Void = { _ in }
     @ObservationIgnored private var listing: AppListing
+    /// Wakes when an app that's playing has played long enough for its row.
+    @ObservationIgnored private var listingCheckTask: Task<Void, Never>?
+    /// A look queued behind the process-list changes Core Audio announced together.
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
+    /// Notices apps launching, background ones included.
+    @ObservationIgnored private var launchObservation: NSKeyValueObservation?
+    /// Unlisted owners of the audio processes the last look couldn't credit to an app.
+    @ObservationIgnored private var unclaimedPIDs: Set<pid_t> = []
+    /// Hears each audio process start and stop playing. Core Audio announces 'is running'
+    /// changing but not 'is running output', which is read fresh when the first one moves.
+    @ObservationIgnored private let playbackListeners = AudioListeners([AudioObjectID.address(kAudioProcessPropertyIsRunning)])
     /// Apps resting at full volume, waiting to be handed back to macOS untouched.
     @ObservationIgnored private var releaseTasks: [String: Task<Void, Never>] = [:]
     /// How long an app has to sit at 100% before Kodo stops capturing it. Long enough that
@@ -33,33 +44,123 @@ final class Mixer {
         self.apps = apps
         listing = AppListing(listing: apps.map(\.id))
         listedApps = listing.listed
+        playbackListeners.changed = { [weak self] in self?.playbackChanged(in: $0) }
     }
 
-    /// Looks at which apps are playing, and asks for the engines to catch up if they changed.
+    /// Looks at every app with an audio connection, and listens to each of its processes
+    /// starting and stopping playback.
     func refresh() {
-        let current = AudioAppCatalog.current()
-        listing.update(current, at: .now)
+        let scan = AudioAppCatalog.scan()
+        unclaimedPIDs = scan.unclaimedPIDs
+        let added = playbackListeners.listen(to: Set(scan.apps.flatMap(\.processes)))
+        update(scan.apps)
+        for app in apps where !added.isDisjoint(with: app.processes) {
+            rereadPlayback(of: app)
+        }
+    }
+
+    /// Reads again whether each app plays, for a change Core Audio doesn't announce, as for
+    /// an app that also records.
+    func refreshPlayback() {
+        for app in apps {
+            rereadPlayback(of: app)
+        }
+        refreshListing()
+    }
+
+    /// Takes the apps a look found. The engines catch up when an app's processes changed, not
+    /// when it only started or stopped playing: its tap follows its processes either way.
+    func update(_ current: [AudioApp]) {
+        let processesChanged = current.map(\.id) != apps.map(\.id) || current.map(\.processes) != apps.map(\.processes)
+        if current != apps {
+            apps = current
+        }
+        refreshListing()
+        if processesChanged {
+            changed(.engines)
+        }
+    }
+
+    /// Takes an app starting or stopping playback, without looking at every app again.
+    func setPlaying(_ isPlaying: Bool, for appID: String) {
+        guard let index = apps.firstIndex(where: { $0.id == appID }), apps[index].isPlaying != isPlaying else {
+            return
+        }
+        apps[index].isPlaying = isPlaying
+        refreshListing()
+    }
+
+    /// Brings the rows up to date: an app that has played long enough gets one, and a row
+    /// paused too long goes.
+    private func refreshListing() {
+        listing.update(apps, at: .now)
         let listed = listing.listed
         if listed != listedApps {
             listedApps = listed
         }
-        guard current != apps else {
-            return
-        }
-        apps = current
-        changed(.engines)
+        scheduleListingCheck()
     }
 
-    /// Refreshes as soon as an app opens or closes an audio process, like a browser starting
-    /// a tab's helper, so a new helper of an adjusted app joins its tap right away.
+    /// Looks again when an app opens or closes an audio process, like a browser starting a
+    /// tab's helper, so a new helper of an adjusted app joins its tap right away; and when an
+    /// app launches that owns a process the last look couldn't credit, since a process is only
+    /// credited to an app macOS lists.
     func listenForProcessChanges() {
         var address = AudioObjectID.address(kAudioHardwarePropertyProcessObjectList)
         let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
             MainActor.assumeIsolated {
-                self?.refresh()
+                self?.scheduleRefresh()
             }
         }
         AudioObjectAddPropertyListenerBlock(.system, &address, .main, listener)
+        // The launch notification skips apps without a Dock icon; the list doesn't.
+        launchObservation = NSWorkspace.shared.observe(\.runningApplications, options: [.new]) { [weak self] _, change in
+            let launched = Set((change.newValue ?? []).map(\.processIdentifier))
+            MainActor.assumeIsolated {
+                guard let self, !launched.isDisjoint(with: self.unclaimedPIDs) else {
+                    return
+                }
+                self.scheduleRefresh()
+            }
+        }
+    }
+
+    /// Core Audio announces each change to the process list twice in a row; the second
+    /// finds the look already queued.
+    private func scheduleRefresh() {
+        guard refreshTask == nil else {
+            return
+        }
+        refreshTask = Task { [weak self] in
+            self?.refreshTask = nil
+            self?.refresh()
+        }
+    }
+
+    private func scheduleListingCheck() {
+        listingCheckTask?.cancel()
+        guard let next = listing.nextListing else {
+            listingCheckTask = nil
+            return
+        }
+        listingCheckTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+            guard let self, !Task.isCancelled else {
+                return
+            }
+            refreshListing()
+        }
+    }
+
+    private func playbackChanged(in process: AudioObjectID) {
+        guard let app = apps.first(where: { $0.processes.contains(process) }) else {
+            return
+        }
+        rereadPlayback(of: app)
+    }
+
+    private func rereadPlayback(of app: AudioApp) {
+        setPlaying(app.processes.contains(where: AudioAppCatalog.isPlaying), for: app.id)
     }
 
     // MARK: - State for the menu

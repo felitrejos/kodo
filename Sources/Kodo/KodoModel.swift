@@ -18,8 +18,8 @@ final class KodoModel {
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
 
-    /// Whether the menu is showing. While it's closed nothing animates and Kodo looks in on
-    /// apps less often, since there's nothing to show.
+    /// Whether the menu is showing. While it's closed nothing animates and Kodo looks in
+    /// less often, since there's nothing to show.
     private(set) var isMenuOpen = false
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -66,8 +66,8 @@ final class KodoModel {
             devicesChanged: { [weak self] in self?.devicesChanged() },
             outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() })
         refreshDefaultOutput()
-        mixer.refresh()
         mixer.listenForProcessChanges()
+        mixer.refresh()
         _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.rooms.leaveKodoOutput()
@@ -103,7 +103,7 @@ final class KodoModel {
         }
         isMenuOpen = open
         if open {
-            mixer.refresh()
+            mixer.refreshPlayback()
             refreshHardwareLevels()
         }
         watchApps()
@@ -130,9 +130,8 @@ final class KodoModel {
 
     // MARK: - Watching
 
-    /// Apps starting and stopping playback come without a notification worth trusting, so
-    /// Kodo looks: every second while the menu shows them, every few seconds otherwise.
-    /// Processes coming and going don't wait for that; the mixer's listener catches them.
+    /// Looks in on the Sync engine's health, and while the menu is open on speaker levels:
+    /// every second while the menu shows them, every few seconds otherwise.
     private func watchApps() {
         appWatchTask?.cancel()
         let interval: Duration = isMenuOpen ? .seconds(1) : .seconds(5)
@@ -142,7 +141,6 @@ final class KodoModel {
                 guard let self, !Task.isCancelled else {
                     return
                 }
-                mixer.refresh()
                 engines.checkForDropouts()
                 if isMenuOpen {
                     // The sliders follow changes made in Control Center. With the menu

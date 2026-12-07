@@ -22,7 +22,14 @@ struct AppListing {
         Set(lastHeard.keys)
     }
 
+    /// When the next app playing now would earn its row, if any is on its way to one.
+    var nextListing: Date? {
+        playingSince.filter { lastHeard[$0.key] == nil }.values.min().map { $0 + Self.playingToBeListed }
+    }
+
     mutating func update(_ apps: [AudioApp], at now: Date) {
+        let ids = Set(apps.map(\.id))
+        playingSince = playingSince.filter { ids.contains($0.key) }
         for app in apps {
             let since = playingSince[app.id] ?? now
             if now.timeIntervalSince(since) >= Self.playingToBeListed {

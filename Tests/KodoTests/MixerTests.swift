@@ -118,6 +118,42 @@ struct MixerTests {
         #expect(changes == [.engines])
     }
 
+    @Test func anAppStartingOrStoppingLeavesTheEnginesAlone() {
+        let model = PreviewData.model()
+        var changes: [AudioChange] = []
+        model.mixer.changed = { changes.append($0) }
+        model.mixer.update(model.mixer.apps.map { app in
+            var app = app
+            app.isPlaying.toggle()
+            return app
+        })
+        #expect(changes.isEmpty)
+    }
+
+    @Test func processesComingOrGoingRebuildTheEngines() {
+        let model = PreviewData.model()
+        var changes: [AudioChange] = []
+        model.mixer.changed = { changes.append($0) }
+        let helper = AudioApp(id: "Dia", name: "Dia", bundleURL: nil, processes: [102, 103, 7], isPlaying: true)
+        model.mixer.update(model.mixer.apps.map { $0.id == "Dia" ? helper : $0 })
+        #expect(changes == [.engines])
+        model.mixer.update(PreviewData.apps)
+        #expect(changes == [.engines, .engines])
+    }
+
+    @Test func anAppThatStartsPlayingGetsItsRowAMomentLater() async throws {
+        let model = PreviewData.model()
+        let radio = AudioApp(id: "Radio", name: "Radio", bundleURL: nil, processes: [8], isPlaying: false)
+        model.mixer.update(PreviewData.apps + [radio])
+        model.mixer.setPlaying(true, for: "Radio")
+        #expect(!model.mixer.visibleApps.contains { $0.id == "Radio" })
+        let deadline = ContinuousClock.now + .seconds(10)
+        while !model.mixer.visibleApps.contains(where: { $0.id == "Radio" }), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(model.mixer.visibleApps.contains { $0.id == "Radio" })
+    }
+
     @Test func anAppLeftAtFullVolumeIsHandedBackToMacOS() async throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)

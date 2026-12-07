@@ -9,7 +9,7 @@ struct AudioApp: Identifiable, Equatable {
     let name: String
     let bundleURL: URL?
     let processes: [AudioObjectID]
-    let isPlaying: Bool
+    var isPlaying: Bool
 
     /// Loaded once per app: asking the workspace builds a fresh image every time, and a row
     /// that redraws would load it from disk again.

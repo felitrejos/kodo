@@ -1,3 +1,4 @@
+import CoreAudio
 import Foundation
 
 /// Sample speakers and apps for SwiftUI previews and screenshots.
@@ -9,15 +10,15 @@ enum PreviewData {
     static let airPodsMax = AudioDevice(id: 5, uid: "airpodsmax", name: "AirPods Max", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
     static let display = AudioDevice(id: 4, uid: "display", name: "LG UltraFine", transport: .display, outputChannels: 2, inputChannels: 0)
 
-    static func app(_ name: String, at path: String, playing: Bool) -> AudioApp {
-        AudioApp(id: name, name: name, bundleURL: URL(filePath: path), processes: [], isPlaying: playing)
+    static func app(_ name: String, at path: String, processes: [AudioObjectID], playing: Bool) -> AudioApp {
+        AudioApp(id: name, name: name, bundleURL: URL(filePath: path), processes: processes, isPlaying: playing)
     }
 
     static let apps = [
-        app("Music", at: "/System/Applications/Music.app", playing: true),
-        app("Dia", at: "/Applications/Dia.app", playing: true),
-        app("Discord", at: "/Applications/Discord.app", playing: true),
-        app("Zoom", at: "/Applications/zoom.us.app", playing: false),
+        app("Music", at: "/System/Applications/Music.app", processes: [101], playing: true),
+        app("Dia", at: "/Applications/Dia.app", processes: [102, 103], playing: true),
+        app("Discord", at: "/Applications/Discord.app", processes: [104], playing: true),
+        app("Zoom", at: "/Applications/zoom.us.app", processes: [105], playing: false),
     ]
 
     static var settings: KodoSettings {
