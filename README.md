@@ -48,9 +48,9 @@ icon's right-click menu.
 When a group's speaker turns back on, it rejoins by itself.
 
 **Align for a perfect match.** Speakers line up on their own. For an exact
-match, press Align: Kodo plays a short chirp through each speaker, listens
-with your Mac's microphone, and corrects the difference. From then on it checks
-again now and then by listening to the music itself, no chirps needed.
+match, click Align Speakers: Kodo plays a short chirp through each speaker,
+listens with your Mac's microphone, and corrects the difference. From then on it
+checks again now and then by listening to the music itself, no chirps needed.
 
 **A volume for every app.** Every app playing sound gets its own slider, and
 the speaker inside it mutes that app. Drag past the notch at 100% to boost a
@@ -107,7 +107,7 @@ Kodo needs macOS 26 or later.
    mute it.
 3. To play through several speakers, turn on **Speaker Sync** and click each
    speaker you want in the group.
-4. Optionally, press **Align** with your Mac where you usually listen.
+4. Optionally, click **Align Speakers** with your Mac where you usually listen.
 
 ## Questions
 

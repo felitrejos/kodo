@@ -13,8 +13,8 @@ final class Alignment {
     }
 
     private(set) var calibration: CalibrationProgress?
-    /// When the sync check last listened to a group, and what it found.
-    private(set) var lastSyncCheck: (groupID: UUID, date: Date, result: SyncChecker.Result)?
+    /// When the sync check last heard a group in step, or put it back in step.
+    private(set) var lastSyncCheck: (groupID: UUID, date: Date)?
 
     @ObservationIgnored private var calibrationTask: Task<Void, Never>?
     @ObservationIgnored private var syncCheckTask: Task<Void, Never>?
@@ -36,13 +36,13 @@ final class Alignment {
         calibration != nil
     }
 
-    /// Aligning lines speakers up against each other, so it takes two.
+    /// Aligning lines speakers up against each other, so it takes two playing in sync.
     var canCalibrate: Bool {
-        rooms.activeOutputs.count >= 2
+        rooms.isSyncPlaying && rooms.activeOutputs.count >= 2
     }
 
     func calibrate() {
-        guard canCalibrate, !isCalibrating, rooms.isSyncPlaying else {
+        guard canCalibrate, !isCalibrating else {
             return
         }
         problems.clear()
@@ -57,7 +57,7 @@ final class Alignment {
 
     /// Whether a check can run now: an aligned group playing, with music to listen to.
     private var canCheckSync: Bool {
-        rooms.isSyncPlaying && canCalibrate && !rooms.needsCalibration
+        canCalibrate && !rooms.needsCalibration
             && !isCalibrating && mixer.apps.contains(where: \.isPlaying)
             && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     }
@@ -98,10 +98,15 @@ final class Alignment {
             guard rooms.group.id == groupID else {
                 return
             }
-            if case .corrected(let corrections) = result {
+            switch result {
+            case .corrected(let corrections):
                 rooms.addDrifts(corrections)
+                lastSyncCheck = (groupID, .now)
+            case .inStep:
+                lastSyncCheck = (groupID, .now)
+            case .unclear:
+                break
             }
-            lastSyncCheck = (groupID, .now, result)
         } catch {
             // A missed check is harmless; the next one tries again.
         }

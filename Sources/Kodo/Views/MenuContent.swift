@@ -74,7 +74,7 @@ struct MenuContent: View {
         ForEach(model.devices.listedOutputs) { output in
             SpeakerRow(model: model, output: output, highlight: $highlight)
         }
-        if model.rooms.isSyncOn {
+        if model.alignment.canCalibrate || model.alignment.isCalibrating {
             AlignRow(model: model, highlight: $highlight)
         }
     }
@@ -104,7 +104,7 @@ struct MenuContent: View {
                 model.rooms.changeVolume(of: output, by: Float(step))
             }
         }
-        if model.rooms.isSyncOn {
+        if model.alignment.canCalibrate || model.alignment.isCalibrating {
             choices.append(KeyChoice(id: AlignRow.id) {
                 model.alignment.isCalibrating ? model.alignment.cancelCalibration() : model.alignment.calibrate()
             })

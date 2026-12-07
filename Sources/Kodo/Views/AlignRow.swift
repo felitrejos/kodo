@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Align: timing each speaker with a chirp and the Mac's microphone, then keeping them in
-/// step by listening to the music now and then.
+/// step by listening to the music now and then. Shown while two or more speakers play in sync.
 struct AlignRow: View {
     static let id = "align"
 
@@ -27,7 +27,7 @@ struct AlignRow: View {
                     .controlSize(.small)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Align")
+                    Text("Align Speakers")
                     Text(note)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -36,10 +36,8 @@ struct AlignRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .opacity(isAvailable ? 1 : 0.6)
         .panelRow(Self.id, highlight: $highlight)
         .onTapGesture(perform: calibrate)
-        .disabled(!isAvailable)
         .help("Times each speaker with a short chirp and your Mac's microphone, then listens to the music every 10 minutes to keep them in step")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -51,23 +49,13 @@ struct AlignRow: View {
         }
     }
 
-    private var isAvailable: Bool {
-        model.alignment.canCalibrate || model.alignment.isCalibrating
-    }
-
     private var note: String {
-        if !model.alignment.canCalibrate {
-            return "Add another speaker to sync"
-        }
-        // Sync already works from what each speaker reports about itself; measuring is the
-        // optional step from close to exact.
         if model.rooms.needsCalibration {
-            return "Approximate sync"
+            return "Plays a short chirp on each to time them"
         }
         let group = model.rooms.group
         if let check = model.alignment.lastSyncCheck, check.groupID == group.id, check.date > group.calibratedAt ?? .distantPast {
-            let when = check.date.formatted(.relative(presentation: .named))
-            return check.result == .unclear ? "Couldn't check \(when)" : "Kept in sync \(when)"
+            return "Kept in sync \(check.date.formatted(.relative(presentation: .named)))"
         }
         guard let date = group.calibratedAt else {
             return "Aligned"

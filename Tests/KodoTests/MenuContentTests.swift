@@ -14,4 +14,9 @@ struct MenuContentTests {
         let away = KodoModel(previewOutputs: [PreviewData.airPods], apps: [], settings: PreviewData.settings, isSyncOn: true, defaultOutputID: PreviewData.airPods.id)
         #expect(MenuContent.note(for: away.rooms) == "Waiting for the speakers in Living Room")
     }
+
+    @Test func alignIsOfferedOnlyWhileSpeakersPlayInSync() {
+        #expect(PreviewData.model().alignment.canCalibrate)
+        #expect(!PreviewData.model(isSyncOn: false).alignment.canCalibrate)
+    }
 }
