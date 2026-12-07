@@ -101,6 +101,7 @@ Mic
 
 - **Clicks:** click a speaker to add it to or remove it from the room. Drag or scroll to set volume. Right-click a row for Details, Play Through…, Hide.
 - **Look:** Magi's grid. 360 pt wide; title3 semibold status line; body titles; secondary subheadline subtitles; monospaced digits; soft-pill hover; no lines between sections; a single glass surface.
+- **Playing indicator:** Apple-style bars bouncing on a fixed loop, drawn by Core Animation, so they cost Kodo next to nothing and exist only while the panel is open. Never driven by the audio: metering every app's sound just to draw it would bring back the CPU cost the earlier versions had. Still under Reduce Motion.
 - **Keyboard:** arrows move between rows, left and right change volume, Return toggles, Escape closes.
 
 **Right-click menu on the icon** (a real `NSMenu`, as the HIG asks):
