@@ -84,10 +84,10 @@ struct AlignmentPlanTests {
         #expect(abs(delays["jbl", default: -1] - 0.050) < 1e-9)
     }
 
-    @Test func negativeTrimShiftsEveryoneLater() {
+    @Test func aNegativeCorrectionShiftsEveryoneLater() {
         let delays = AlignmentPlan.delays(
             latencies: ["speakers": 0.010, "klipsch": 0.210],
-            trims: ["klipsch": -0.005, "unplugged": 1.0]
+            corrections: ["klipsch": -0.005, "unplugged": 1.0]
         )
 
         #expect(delays["klipsch"] == 0)

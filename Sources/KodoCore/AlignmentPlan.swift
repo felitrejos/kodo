@@ -1,22 +1,22 @@
 /// Turns measured latencies into the delay each output needs so they all arrive together.
 public enum AlignmentPlan {
-    /// The fastest outputs wait for the slowest one. A trim nudges an output by ear on top of
-    /// the measurement; if a trim would ask for a negative delay, everything shifts later instead.
+    /// The fastest outputs wait for the slowest one. A correction moves an output on top of its
+    /// measurement; if one would ask for a negative delay, everything shifts later instead.
     ///
     /// - Parameters:
     ///   - latencies: Measured output latency per output, in seconds.
-    ///   - trims: Extra delay per output, in seconds. Missing keys count as zero.
+    ///   - corrections: Extra delay per output, in seconds. Missing keys count as zero.
     /// - Returns: The delay to apply per output, in seconds, never negative.
     public static func delays<Key: Hashable>(
         latencies: [Key: Double],
-        trims: [Key: Double] = [:]
+        corrections: [Key: Double] = [:]
     ) -> [Key: Double] {
         guard let slowest = latencies.values.max() else {
             return [:]
         }
 
         let raw = latencies.mapValues { slowest - $0 }
-            .merging(trims.filter { latencies.keys.contains($0.key) }) { $0 + $1 }
+            .merging(corrections.filter { latencies.keys.contains($0.key) }) { $0 + $1 }
         let earliest = min(raw.values.min() ?? 0, 0)
         return raw.mapValues { $0 - earliest }
     }

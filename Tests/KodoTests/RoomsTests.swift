@@ -89,15 +89,6 @@ struct RoomsTests {
         #expect(model.rooms.delay(for: klipsch) == 0)
     }
 
-    @Test func aNudgeDelaysTheSpeakerAndClearsWhenItReturnsToZero() {
-        let model = PreviewData.model()
-        model.rooms.nudge(klipsch, by: 0.002)
-        #expect(model.rooms.trim(for: klipsch) == 0.002)
-        #expect(model.rooms.delay(for: klipsch) == 0.002)
-        model.rooms.nudge(klipsch, by: -0.002)
-        #expect(model.rooms.group.trims[klipsch.uid] == nil)
-    }
-
     @Test func aSpeakerSliderShowsItsOwnVolume() {
         let model = PreviewData.model()
         #expect(model.rooms.volume(for: klipsch) == 0.6)
@@ -170,9 +161,6 @@ struct RoomsTests {
         var changes: [AudioChange] = []
         model.rooms.changed = { changes.append($0) }
 
-        model.rooms.nudge(klipsch, by: 0.002)
-        #expect(changes == [.mix])
-        changes = []
         model.rooms.choose(airPods)
         #expect(changes == [.engines])
         changes = []

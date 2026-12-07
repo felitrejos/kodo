@@ -40,13 +40,6 @@ struct DeviceInspector: View {
                         if dropouts > 0 {
                             InspectorRow(label: "Dropouts", value: dropouts == 1 ? "1 in the last 10 min" : "\(dropouts) in the last 10 min")
                         }
-                        if model.rooms.isSyncOn {
-                            GridRow {
-                                Text("Nudge")
-                                    .foregroundStyle(.secondary)
-                                NudgeControl(trim: model.rooms.trim(for: output), nudge: nudge)
-                            }
-                        }
                     }
                 }
                 .font(.callout)
@@ -122,9 +115,5 @@ struct DeviceInspector: View {
 
     private func loadDetails() async {
         details = DeviceDetails(device: output)
-    }
-
-    private func nudge(_ seconds: Double) {
-        model.rooms.nudge(output, by: seconds)
     }
 }

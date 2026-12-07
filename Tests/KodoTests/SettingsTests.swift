@@ -10,6 +10,18 @@ struct SettingsTests {
         #expect(settings.activeGroup.measurements["klipsch"] == Measurement(latency: 0.25, spread: 0.001))
     }
 
+    @Test func aSavedNudgeCarriesOverAsACorrection() throws {
+        let saved = #"{"groups":[{"name":"Desk","trims":{"klipsch":0.002},"drifts":{"klipsch":0.002,"speakers":0.001}}]}"#
+        let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(saved.utf8))
+        #expect(settings.activeGroup.drifts == ["klipsch": 0.004, "speakers": 0.001])
+    }
+
+    @Test func aNudgeSavedBeforeGroupsCarriesOverAsACorrection() throws {
+        let saved = #"{"selectedOutputs":["klipsch"],"trims":{"klipsch":0.001}}"#
+        let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(saved.utf8))
+        #expect(settings.activeGroup.drifts == ["klipsch": 0.001])
+    }
+
     @Test func aNewLaunchDropsWildFineTunesAndUntouchedFullVolumeApps() throws {
         let suiteName = "KodoTests.aNewLaunchDropsWildFineTunesAndUntouchedFullVolumeApps"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

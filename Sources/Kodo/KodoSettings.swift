@@ -57,7 +57,7 @@ struct KodoSettings: Codable, Equatable {
             group.volumes = try container.decodeIfPresent([String: Float].self, forKey: .volumes) ?? [:]
             group.mutedOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .mutedOutputs) ?? []
             group.measurements = try container.decodeIfPresent([String: Measurement].self, forKey: .measurements) ?? [:]
-            group.trims = try container.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
+            group.drifts = try container.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
             group.calibratedAt = try container.decodeIfPresent(Date.self, forKey: .calibratedAt)
             groups = [group]
         }

@@ -13,9 +13,7 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
     /// Speakers muted within the group. They stay in it, so unmuting is instant.
     var mutedOutputs: Set<String> = []
     var measurements: [String: Measurement] = [:]
-    /// Manual nudges by ear, in seconds.
-    var trims: [String: Double] = [:]
-    /// Corrections Keep in Sync found by listening to the music, in seconds.
+    /// Automatic corrections per speaker, in seconds, which the next fine-tune clears.
     var drifts: [String: Double] = [:]
     var calibratedAt: Date?
     /// The lead when the measurements were taken. Resampling adds a little delay to every
@@ -35,11 +33,17 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
         volumes = try container.decodeIfPresent([String: Float].self, forKey: .volumes) ?? [:]
         mutedOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .mutedOutputs) ?? []
         measurements = try container.decodeIfPresent([String: Measurement].self, forKey: .measurements) ?? [:]
-        trims = try container.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
         drifts = try container.decodeIfPresent([String: Double].self, forKey: .drifts) ?? [:]
+        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
+        let trims = try legacy.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
+        drifts.merge(trims, uniquingKeysWith: +)
         calibratedAt = try container.decodeIfPresent(Date.self, forKey: .calibratedAt)
         // Fine-tunes from before leads existed always had the built-in speakers as the clock.
         measuredLeadUID = try container.decodeIfPresent(String.self, forKey: .measuredLeadUID)
             ?? (measurements["BuiltInSpeakerDevice"] != nil ? "BuiltInSpeakerDevice" : nil)
+    }
+
+    private enum LegacyKeys: String, CodingKey {
+        case trims
     }
 }

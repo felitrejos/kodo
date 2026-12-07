@@ -22,7 +22,7 @@ final class RenderState: @unchecked Sendable {
     /// target, so muting or dragging the slider fades over one buffer instead of clicking.
     private let playedGains: UnsafeMutablePointer<Float>
     /// The delay each output played at last cycle. A change crossfades from the old read
-    /// position to the new one over one buffer, so nudges and sync checks don't click.
+    /// position to the new one over one buffer, so sync checks don't click.
     private let playedDelays: UnsafeMutablePointer<Int>
 
     /// Where the newest cycle's program starts in the delay line, and the host time its first

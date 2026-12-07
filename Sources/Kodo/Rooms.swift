@@ -119,11 +119,9 @@ final class Rooms {
         let latencies = Dictionary(uniqueKeysWithValues: active.compactMap { output in
             measurements[output.uid].map { (output.uid, $0.latency) }
         })
-        let corrections = group.trims.merging(group.drifts) { $0 + $1 }
-        var delays = AlignmentPlan.delays(latencies: latencies, trims: corrections)
-        // Outputs nobody has measured yet still honour a manual nudge.
+        var delays = AlignmentPlan.delays(latencies: latencies, corrections: group.drifts)
         for output in active where delays[output.uid] == nil {
-            delays[output.uid] = max(corrections[output.uid] ?? 0, 0)
+            delays[output.uid] = max(group.drifts[output.uid] ?? 0, 0)
         }
         return delays
     }
@@ -143,10 +141,6 @@ final class Rooms {
 
     func delay(for output: AudioDevice) -> Double? {
         delays[output.uid]
-    }
-
-    func trim(for output: AudioDevice) -> Double {
-        group.trims[output.uid] ?? 0
     }
 
     /// The slider value for a speaker row: the speaker's own volume, like Control Center,
@@ -293,12 +287,6 @@ final class Rooms {
             return
         }
         volumeKeys.setMute(!muted, for: output)
-    }
-
-    func nudge(_ output: AudioDevice, by seconds: Double) {
-        let trim = (group.trims[output.uid] ?? 0) + seconds
-        store.settings.activeGroup.trims[output.uid] = abs(trim) < 0.0005 ? nil : trim
-        changed(.mix)
     }
 
     // MARK: - Alignment
