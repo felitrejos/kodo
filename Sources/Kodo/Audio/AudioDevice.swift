@@ -40,17 +40,6 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         }
     }
 
-    var kindDescription: String {
-        switch transport {
-        case .builtIn: "Built-in"
-        case .bluetooth: "Bluetooth"
-        case .airPlay: "AirPlay"
-        case .usb: "USB"
-        case .display: "Display"
-        case .other: "Speaker"
-        }
-    }
-
     init(
         id: AudioObjectID, uid: String, name: String, transport: Transport, outputChannels: Int, inputChannels: Int,
         hasOwnVolume: Bool = true, hasOwnMute: Bool = true

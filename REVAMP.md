@@ -81,8 +81,8 @@ One focus, so the icon earns its place every day:
 ```
 Speaker Sync                          [on]   ← like Wi-Fi's header; a grey note only when Sync needs you
   🔈 MacBook Pro Speakers     ──────●─────    plain rows, no cards
-  🔊 Klipsch KD-400           ────●───────    subtitle: "waits 19 ms" / "cutting out"
-  ○  AirPods Pro              Bluetooth       not in the room, dimmed
+  🔊 Klipsch KD-400           ────●───────    one line; a subtitle only for "Cutting out"
+  ○  AirPods Pro                              not in the room, dimmed
 Apps
   Dia                         ───●────────
   Discord        muted        ●───────────

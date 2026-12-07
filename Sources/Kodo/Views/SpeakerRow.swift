@@ -19,10 +19,11 @@ struct SpeakerRow: View {
             SpeakerSymbol(symbol: output.symbolName, isActive: isActive)
             VStack(alignment: .leading, spacing: 1) {
                 Text(output.name)
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(isCuttingOut ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
-                    .monospacedDigit()
+                if isCuttingOut {
+                    Text("Cutting out")
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                }
             }
             .lineLimit(1)
             .truncationMode(.middle)
@@ -42,7 +43,7 @@ struct SpeakerRow: View {
         .panelRow(Self.id(output), highlight: $highlight)
         .onTapGesture(perform: choose)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(output.name), \(detail)")
+        .accessibilityLabel(isCuttingOut ? "\(output.name), cutting out" : output.name)
         .accessibilityValue(volumeDescription)
         .accessibilityHint(hint)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
@@ -86,19 +87,6 @@ struct SpeakerRow: View {
     /// Only while it's playing in the group, where the dropouts were heard.
     private var isCuttingOut: Bool {
         model.rooms.isSyncOn && model.rooms.isSelected(output) && model.engines.isCuttingOut(output)
-    }
-
-    private var detail: String {
-        if isCuttingOut {
-            return "\(output.kindDescription) · cutting out"
-        }
-        if model.rooms.isSyncOn, model.rooms.isSelected(output), let delay = model.rooms.delay(for: output), delay >= 0.0005 {
-            return "\(output.kindDescription) · waits \((delay * 1000).formatted(.number.precision(.fractionLength(0)))) ms"
-        }
-        if model.rooms.isSyncOn, model.rooms.activeOutputs.count > 1, model.rooms.leadSpeaker == output {
-            return "\(output.kindDescription) · leads"
-        }
-        return output.kindDescription
     }
 
     private func choose() {
