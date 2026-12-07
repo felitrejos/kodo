@@ -182,13 +182,18 @@ final class Rooms {
         changed(.syncState)
     }
 
-    /// Starts an empty group and switches to it, so you can pick its speakers right away.
-    func addGroup() {
-        let taken = Set(store.settings.groups.map(\.name))
-        let name = (2...).lazy.map { "Group \($0)" }.first { !taken.contains($0) } ?? "New Group"
-        let group = SpeakerGroup(name: name)
+    /// Starts an empty group and switches to it, so you can pick its speakers right away. A
+    /// blank name takes the next free "Group N".
+    func addGroup(named name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let group = SpeakerGroup(name: trimmed.isEmpty ? nextFreeGroupName : trimmed)
         store.settings.groups.append(group)
         selectGroup(group.id)
+    }
+
+    private var nextFreeGroupName: String {
+        let taken = Set(store.settings.groups.map(\.name))
+        return (2...).lazy.map { "Group \($0)" }.first { !taken.contains($0) }!
     }
 
     func renameGroup(to name: String) {

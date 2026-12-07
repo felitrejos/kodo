@@ -13,15 +13,21 @@ struct RoomsTests {
         #expect(model.rooms.isSyncPaused)
     }
 
-    @Test func aNewGroupTakesTheNextFreeNameAndStaysOnWithNoSpeakers() {
+    @Test func aNewGroupWithoutANameTakesTheNextFreeOneAndStaysOnWithNoSpeakers() {
         let model = PreviewData.model()
-        model.rooms.addGroup()
+        model.rooms.addGroup(named: "")
         #expect(model.rooms.group.name == "Group 2")
         #expect(model.rooms.group.outputs.isEmpty)
         #expect(model.rooms.isSyncOn)
-        model.rooms.addGroup()
+        model.rooms.addGroup(named: "  ")
         #expect(model.rooms.group.name == "Group 3")
         #expect(model.rooms.groups.count == 4)
+    }
+
+    @Test func aNewGroupKeepsTheNameYouGaveIt() {
+        let model = PreviewData.model()
+        model.rooms.addGroup(named: " Kitchen ")
+        #expect(model.rooms.group.name == "Kitchen")
     }
 
     @Test func renamingTrimsAndIgnoresABlankName() {
@@ -160,7 +166,7 @@ struct RoomsTests {
         model.rooms.selectGroup(model.rooms.groups[1].id)
         #expect(changes == [.engines, .syncState])
         changes = []
-        model.rooms.addGroup()
+        model.rooms.addGroup(named: "")
         #expect(changes == [.engines, .syncState])
         changes = []
         model.rooms.deleteGroup()

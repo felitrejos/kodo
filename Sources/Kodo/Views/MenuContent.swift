@@ -5,7 +5,7 @@ struct MenuContent: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Design.cardSpacing) {
-            HeaderView(model: model)
+            HeaderView()
             GlassEffectContainer(spacing: Design.cardSpacing) {
                 VStack(spacing: Design.cardSpacing) {
                     if let offer = model.soundMenu.offer {
@@ -16,10 +16,8 @@ struct MenuContent: View {
                 }
             }
             if let problem = model.problems.current {
-                Label(problem, systemImage: "exclamationmark.triangle.fill")
+                ProblemLabel(problem: problem)
                     .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 4)
             }
         }

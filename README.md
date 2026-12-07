@@ -43,7 +43,8 @@ speaker never has its audio stretched to fit. The volume keys turn the whole
 group up and down together, keeping each speaker's balance.
 
 **Groups for every room.** Save sets of speakers, like "Living Room" or "Desk",
-each with its own volumes and tuning, and switch between them in one click.
+each with its own volumes and tuning, and switch between them from the menu bar
+icon's right-click menu.
 When a group's speaker turns back on, it rejoins by itself.
 
 **Fine-tune for a perfect match.** Speakers line up on their own. For an exact
@@ -140,8 +141,8 @@ moves back to the speaker you used before.
 **Why does adding Kodo to the Sound list ask for my password?**
 Kodo's entry there comes from a small audio driver, which lives in a system
 folder. Kodo offers to add it the first time you turn on Speaker Sync; if you
-said Not Now, choose **More → Add Kodo to Sound Menu**. To take it out again,
-choose **More → Remove Kodo from Sound Menu**.
+said Not Now, right-click Kodo's menu bar icon, choose **Settings…**, and click
+**Add…** under Sound Menu. **Remove…** there takes it out again.
 Either way, your audio pauses for a second while macOS reloads its drivers.
 
 ## The name

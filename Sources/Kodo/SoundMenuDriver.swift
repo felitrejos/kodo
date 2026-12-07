@@ -49,11 +49,6 @@ final class SoundMenuDriver {
         }
     }
 
-    /// You said Not Now to adding Kodo, or took it out, so only More offers it.
-    var wasDeclined: Bool {
-        store.settings.declinedSoundMenu
-    }
-
     func decline() {
         switch offer {
         case .add:
@@ -73,7 +68,7 @@ final class SoundMenuDriver {
     }
 
     func remove() {
-        // You took it out on purpose, so don't offer it again; More can still add it.
+        // You took it out on purpose, so don't offer it again; Settings can still add it.
         store.settings.declinedSoundMenu = true
         rooms.leaveKodoOutput()
         run(KodoOutput.uninstall)

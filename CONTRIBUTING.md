@@ -39,9 +39,9 @@ build/Kodo.app/Contents/MacOS/Kodo --list-apps     # apps with audio, and which 
 | `Sources/KodoCore` | Signal processing with no Core Audio: the chirp, the cross-correlation that finds it, the delay line, and the alignment math. Unit tested. |
 | `Sources/Kodo/Audio` | Core Audio: devices, process taps, the aggregate engine, and its real-time renderer. |
 | `Sources/Kodo/Apps` | Finding which apps play audio, with helper processes grouped under their app. |
-| `Sources/Kodo/Shell` | The menu bar icon and the panel under it. |
-| `Sources/Kodo/Views` | The menu, one view per file, with shared sizes and timings in `Design.swift`. |
-| `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Fine-tune and Keep in Sync), `SoundMenuDriver`, `Problems` (the message the menu shows) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
+| `Sources/Kodo/Shell` | The menu bar icon, the panel under it, its right-click menu, and opening Settings. |
+| `Sources/Kodo/Views` | The menu and Settings, one view per file, with shared sizes and timings in `Design.swift`. |
+| `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Fine-tune and Keep in Sync), `SoundMenuDriver`, `Problems` (the message the menu and Settings show) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
 | `Driver` | The audio driver behind Kodo's entry in the Sound output list, in C. |
 | `Controls` | The Speaker Sync control for Control Center, an app extension. |
 | `Tests` | `KodoCoreTests` for the signal processing, `KodoTests` for the app. |

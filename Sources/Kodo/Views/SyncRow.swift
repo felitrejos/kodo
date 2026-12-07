@@ -18,7 +18,8 @@ struct SyncRow: View {
                 Text("Speaker Sync")
                     .bold()
                 HStack(spacing: 4) {
-                    GroupMenu(model: model)
+                    Text(model.rooms.group.name)
+                        .bold()
                     Text("·")
                     Text(status)
                         .contentTransition(.numericText())

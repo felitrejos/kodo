@@ -1,12 +1,14 @@
 import AppKit
 import SwiftUI
 
-/// Kodo's icon in the menu bar: a click opens the panel. The panel's SwiftUI view exists only while it shows, so a closed menu costs nothing.
+/// Kodo's icon in the menu bar: a click opens the panel, a right-click or Control-click its
+/// menu. The panel's SwiftUI view exists only while it shows, so a closed menu costs nothing.
 @MainActor
 final class MenuBarController: NSObject {
     private let model: KodoModel
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let panel = Panel()
+    private let iconMenu: IconMenu
     private var host: NSView?
     /// Close the panel on a click anywhere else, as a menu would: in another app, or in
     /// another of Kodo's windows.
@@ -16,17 +18,25 @@ final class MenuBarController: NSObject {
 
     init(model: KodoModel) {
         self.model = model
+        iconMenu = IconMenu(model: model)
         super.init()
         let button = item.button!
         button.setAccessibilityLabel("Kodo")
+        button.setAccessibilityCustomActions([NSAccessibilityCustomAction(name: "Show Menu") { [weak self] in
+            self?.showMenu(nil)
+            return true
+        }])
         button.target = self
         button.action = #selector(clicked)
         if #available(macOS 27, *) {
             item.expandedInterfaceDelegate = self
+            button.sendAction(on: .rightMouseUp)
         } else {
-            button.sendAction(on: .leftMouseUp)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         panel.closes = { [weak self] in self?.close() }
+        panel.opensSettings = { [weak self] in self?.openSettings() }
+        iconMenu.opensSettings = { [weak self] in self?.openSettings() }
         Task { [rooms = model.rooms] in
             var shown: MenuBarIcon.Style?
             for await style in Observations({ rooms.menuBarStyle }) where style != shown {
@@ -37,7 +47,35 @@ final class MenuBarController: NSObject {
     }
 
     @objc private func clicked() {
-        host == nil ? open() : close()
+        guard let event = NSApp.currentEvent, event.window == item.button?.window,
+            event.type == .rightMouseUp || event.modifierFlags.contains(.control)
+        else {
+            return host == nil ? open() : close()
+        }
+        showMenu(event)
+    }
+
+    /// Pops the menu for a click, or, from VoiceOver, hangs it from the icon as a menu bar
+    /// menu would.
+    private func showMenu(_ event: NSEvent?) {
+        close()
+        guard let event else {
+            item.menu = iconMenu.menu
+            item.button?.performClick(nil)
+            item.menu = nil
+            return
+        }
+        NSMenu.popUpContextMenu(iconMenu.menu, with: event, for: item.button!)
+    }
+
+    private func openSettings() {
+        close()
+        NSApp.activate()
+        EnvironmentValues().openSettings()
+        // An agent app's Settings window opens behind the front app unless it's ordered front.
+        Task {
+            NSApp.windows.first { $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window" }?.orderFrontRegardless()
+        }
     }
 
     private func open() {
