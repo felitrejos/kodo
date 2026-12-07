@@ -27,7 +27,20 @@ final class Microphone {
         input.map { devices.inputMutes[$0.id] != nil } ?? false
     }
 
+    /// Whether the Mac's input is muted for real, which a mute you asked for may not be.
+    var isSilent: Bool {
+        input.flatMap { devices.inputMutes[$0.id] } == true
+    }
+
+    /// A mic with no mute switch can't be muted, but a mute asked for while on it can end.
+    var canToggleMute: Bool {
+        canMute || isMuted
+    }
+
     func toggleMute() {
+        guard canToggleMute else {
+            return
+        }
         setMuted(!isMuted)
     }
 

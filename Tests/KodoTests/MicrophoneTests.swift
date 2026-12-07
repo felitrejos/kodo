@@ -36,6 +36,14 @@ struct MicrophoneTests {
         #expect(model.problems.current == nil)
     }
 
+    @Test func aMicWithNoMuteSwitchIgnoresAskingToMute() {
+        let model = PreviewData.model()
+        model.microphone.choose(iPhone)
+        model.microphone.toggleMute()
+        #expect(!model.microphone.isMuted)
+        #expect(model.problems.current == nil)
+    }
+
     @Test func movingBackToAMicThatMutesTakesTheWarningBackButNothingElse() throws {
         let model = PreviewData.model()
         model.microphone.setMuted(true)

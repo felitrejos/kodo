@@ -65,6 +65,37 @@ struct IconMenuTests {
         #expect(iconMenu.validateMenuItem(add))
     }
 
+    @Test func theMicItemMutesAndUnmutesTheMic() throws {
+        let model = PreviewData.model()
+        let iconMenu = IconMenu(model: model)
+        choose(try #require(items(of: iconMenu).first { $0.title == "Mute Microphone" }))
+        #expect(model.microphone.isMuted)
+        choose(try #require(items(of: iconMenu).first { $0.title == "Unmute Microphone" }))
+        #expect(!model.microphone.isMuted)
+    }
+
+    @Test func theMicItemIsOffForAMicWithNoMuteSwitch() throws {
+        let model = PreviewData.model()
+        let iconMenu = IconMenu(model: model)
+        let mute = { try #require(self.items(of: iconMenu).first { $0.title == "Mute Microphone" }) }
+        #expect(iconMenu.validateMenuItem(try mute()))
+        model.microphone.choose(PreviewData.iPhone)
+        #expect(!iconMenu.validateMenuItem(try mute()))
+    }
+
+    @Test func aMuteAskedForOnAMicWithNoMuteSwitchCanEnd() throws {
+        let model = PreviewData.model()
+        let iconMenu = IconMenu(model: model)
+        model.microphone.toggleMute()
+        model.microphone.choose(PreviewData.iPhone)
+        #expect(iconMenu.validateMenuItem(try #require(items(of: iconMenu).first { $0.title == "Unmute Microphone" })))
+    }
+
+    @Test func aMacWithNoMicHasNoMicItem() {
+        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: [], settings: KodoSettings(), isSyncOn: false, defaultOutputID: PreviewData.speakers.id)
+        #expect(!items(of: IconMenu(model: model)).contains { $0.title.contains("Microphone") })
+    }
+
     private func items(of iconMenu: IconMenu, under title: String? = nil) -> [NSMenuItem] {
         iconMenu.menuNeedsUpdate(iconMenu.menu)
         guard let title else {

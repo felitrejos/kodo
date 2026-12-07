@@ -37,11 +37,14 @@ final class MenuBarController: NSObject {
         panel.closes = { [weak self] in self?.close() }
         panel.opensSettings = { [weak self] in self?.openSettings() }
         iconMenu.opensSettings = { [weak self] in self?.openSettings() }
-        Task { [rooms = model.rooms] in
-            var shown: MenuBarIcon.Style?
-            for await style in Observations({ rooms.menuBarStyle }) where style != shown {
-                button.image = MenuBarIcon.image(style)
-                shown = style
+        Task { [rooms = model.rooms, microphone = model.microphone] in
+            var shown: NSImage?
+            for await (image, micMuted) in Observations({
+                (MenuBarIcon.image(rooms.menuBarStyle, micMuted: microphone.isMuted), microphone.isMuted)
+            }) where image !== shown {
+                button.image = image
+                button.setAccessibilityValue(micMuted ? "Microphone muted" : nil)
+                shown = image
             }
         }
     }

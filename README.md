@@ -59,6 +59,12 @@ quiet one up to 200%, or scroll over any slider to adjust it. It works whether o
 **Send an app somewhere else.** Put the video call on your AirPods while the
 music keeps playing on the speakers.
 
+**Your mic, one click away.** The menu shows which mic your Mac listens with and
+which apps are recording. Click it to switch to another mic, or mute it. Muted
+stays muted: when your Mac switches to AirPods, Kodo mutes them too, and the
+menu bar drum wears a small crossed-out mic. A mic with no mute switch of its
+own, like an iPhone's, can't be muted, and Kodo tells you so.
+
 **Right in Control Center.** Add Kodo to your Mac's Sound output list and it
 sits next to your other speakers: pick Kodo to play the group, pick anything
 else to go back. Its volume slider turns the whole group up and down. There's

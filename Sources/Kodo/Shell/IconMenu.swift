@@ -1,7 +1,7 @@
 import AppKit
 
-/// The menu a right-click on the icon shows: the speaker groups, Sync, adding Kodo to the
-/// Sound menu, Settings and Quit.
+/// The menu a right-click on the icon shows: the speaker groups, Sync, the mic's mute, adding
+/// Kodo to the Sound menu, Settings and Quit.
 /// It's built again each time it opens, so it always matches the model.
 @MainActor
 final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
@@ -23,6 +23,9 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         groups.submenu = groupsMenu()
         menu.addItem(groups)
         menu.addItem(item(model.rooms.isSyncEnabled ? "Turn Sync Off" : "Turn Sync On", #selector(toggleSync)))
+        if model.microphone.input != nil {
+            menu.addItem(item(model.microphone.isMuted ? "Unmute Microphone" : "Mute Microphone", #selector(toggleMicrophone)))
+        }
         menu.addItem(.separator())
         if let title = soundMenuTitle {
             menu.addItem(item(title, #selector(installSoundMenu)))
@@ -56,10 +59,12 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         }
     }
 
-    /// The last group can't be deleted, and the Sound menu can't change while it's changing.
+    /// The last group can't be deleted, a mic with no mute switch can't be muted, and the
+    /// Sound menu can't change while it's changing.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(deleteGroup): model.rooms.groups.count > 1
+        case #selector(toggleMicrophone): model.microphone.canToggleMute
         case #selector(installSoundMenu): !model.soundMenu.isInstalling
         default: true
         }
@@ -110,6 +115,10 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func toggleSync() {
         model.rooms.setSyncOn(!model.rooms.isSyncEnabled)
+    }
+
+    @objc private func toggleMicrophone() {
+        model.microphone.toggleMute()
     }
 
     @objc private func installSoundMenu() {
