@@ -70,11 +70,7 @@ final class MenuBarController: NSObject {
 
     private func openSettings() {
         close()
-        // macOS 26 refuses a plain activate() while another app is active, which leaves
-        // Settings unfocused; activating from that app works.
-        if let front = NSWorkspace.shared.frontmostApplication {
-            NSRunningApplication.current.activate(from: front)
-        }
+        NSApp.activateFromFrontApp()
         EnvironmentValues().openSettings()
     }
 
@@ -200,5 +196,15 @@ extension MenuBarController: @MainActor NSStatusItemExpandedInterfaceDelegate {
 
     func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
         hide(animated: animated)
+    }
+}
+
+extension NSApplication {
+    func activateFromFrontApp() {
+        // macOS 26 refuses a plain activate() while another app is active; activating from
+        // that app works.
+        if let front = NSWorkspace.shared.frontmostApplication {
+            NSRunningApplication.current.activate(from: front)
+        }
     }
 }

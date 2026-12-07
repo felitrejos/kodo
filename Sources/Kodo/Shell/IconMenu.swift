@@ -100,7 +100,7 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         alert.addButton(withTitle: button)
         alert.addButton(withTitle: "Cancel")
         alert.window.initialFirstResponder = field
-        NSApp.activate()
+        NSApp.activateFromFrontApp()
         return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
     }
 
