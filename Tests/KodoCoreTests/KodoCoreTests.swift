@@ -262,3 +262,51 @@ struct DropoutLogTests {
         #expect(log.count(for: "kitchen", at: start.addingTimeInterval(13 * 60)) == 0)
     }
 }
+
+struct DeviceRankingTests {
+    private func ranking(_ uids: [String], isOn: Bool = true) -> DeviceRanking {
+        var ranking = DeviceRanking()
+        ranking.isOn = isOn
+        _ = ranking.learn(uids.map { (uid: $0, name: $0.capitalized) })
+        return ranking
+    }
+
+    @Test func aNewDeviceJoinsTheBottomAndARenamedOneKeepsItsPlace() {
+        var ranking = ranking(["speakers", "airpods"])
+
+        let addedOne = ranking.learn([(uid: "monitor", name: "Monitor"), (uid: "speakers", name: "Speakers")])
+        let renamedOne = ranking.learn([(uid: "airpods", name: "Felipe's AirPods")])
+        let sawNothingNew = !ranking.learn([(uid: "airpods", name: "Felipe's AirPods")])
+
+        #expect(addedOne && renamedOne && sawNothingNew)
+        #expect(ranking.entries.map(\.uid) == ["speakers", "airpods", "monitor"])
+        #expect(ranking.entries[1].name == "Felipe's AirPods")
+    }
+
+    @Test func theBestIsTheHighestConnectedOneYouUse() {
+        var ranking = ranking(["airpods", "monitor", "speakers"])
+        ranking.setNeverUse(true, for: "monitor")
+
+        #expect(ranking.best(among: ["speakers", "monitor", "airpods"]) == "airpods")
+        #expect(ranking.best(among: ["speakers", "monitor"]) == "speakers")
+        #expect(ranking.best(among: ["monitor"]) == nil)
+        #expect(ranking.best(among: ["unknown"]) == nil)
+    }
+
+    @Test func aListThatIsOffPicksNothing() {
+        #expect(ranking(["speakers"], isOn: false).best(among: ["speakers"]) == nil)
+    }
+
+    @Test func devicesMoveAndAreForgotten() {
+        var ranking = ranking(["speakers", "airpods", "monitor"])
+
+        ranking.move(fromOffsets: [2], toOffset: 0)
+        #expect(ranking.entries.map(\.uid) == ["monitor", "speakers", "airpods"])
+        ranking.move(fromOffsets: [0], toOffset: 2)
+        #expect(ranking.entries.map(\.uid) == ["speakers", "monitor", "airpods"])
+        ranking.move(fromOffsets: [0, 2], toOffset: 2)
+        #expect(ranking.entries.map(\.uid) == ["monitor", "speakers", "airpods"])
+        ranking.forget("speakers")
+        #expect(ranking.entries.map(\.uid) == ["monitor", "airpods"])
+    }
+}

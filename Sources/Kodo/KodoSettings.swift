@@ -1,4 +1,5 @@
 import Foundation
+import KodoCore
 
 /// What Kodo remembers between launches, keyed by device UID and bundle ID so it survives
 /// reconnects and relaunches.
@@ -29,6 +30,9 @@ struct KodoSettings: Codable, Equatable {
     var skippedDriverVersion: String?
     /// The shortcut that mutes and unmutes the mic from any app, if you set one.
     var muteShortcut: Shortcut?
+    /// Your order for speakers and for mics, for the Mac to switch to when devices come and go.
+    var outputRanking = DeviceRanking()
+    var inputRanking = DeviceRanking()
 
     private static let key = "settings"
 
@@ -39,6 +43,7 @@ struct KodoSettings: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
         case appVolumes, mutedApps, appRoutes, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion, muteShortcut
+        case outputRanking, inputRanking
         // From before groups existed, read once to build the first group.
         case selectedOutputs, volumes, mutedOutputs, measurements, trims, calibratedAt
     }
@@ -70,6 +75,8 @@ struct KodoSettings: Codable, Equatable {
         declinedSoundMenu = try container.decodeIfPresent(Bool.self, forKey: .declinedSoundMenu) ?? false
         skippedDriverVersion = try container.decodeIfPresent(String.self, forKey: .skippedDriverVersion)
         muteShortcut = try container.decodeIfPresent(Shortcut.self, forKey: .muteShortcut)
+        outputRanking = try container.decodeIfPresent(DeviceRanking.self, forKey: .outputRanking) ?? DeviceRanking()
+        inputRanking = try container.decodeIfPresent(DeviceRanking.self, forKey: .inputRanking) ?? DeviceRanking()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -86,6 +93,8 @@ struct KodoSettings: Codable, Equatable {
         try container.encode(declinedSoundMenu, forKey: .declinedSoundMenu)
         try container.encodeIfPresent(skippedDriverVersion, forKey: .skippedDriverVersion)
         try container.encodeIfPresent(muteShortcut, forKey: .muteShortcut)
+        try container.encode(outputRanking, forKey: .outputRanking)
+        try container.encode(inputRanking, forKey: .inputRanking)
     }
 
     /// The group the menu shows and Sync plays.

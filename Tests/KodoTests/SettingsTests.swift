@@ -34,6 +34,27 @@ struct SettingsTests {
         #expect(SettingsStore(defaults: defaults).settings.muteShortcut == shortcut)
     }
 
+    @Test func theDeviceListsAreKeptBetweenLaunches() throws {
+        let suiteName = "KodoTests.theDeviceListsAreKeptBetweenLaunches"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var settings = KodoSettings()
+        settings.outputRanking.isOn = true
+        _ = settings.outputRanking.learn([(uid: "airpods", name: "AirPods"), (uid: "monitor", name: "Monitor")])
+        settings.outputRanking.setNeverUse(true, for: "monitor")
+        _ = settings.inputRanking.learn([(uid: "mic", name: "MacBook Microphone")])
+        settings.save(to: defaults)
+        let loaded = SettingsStore(defaults: defaults).settings
+        #expect(loaded.outputRanking == settings.outputRanking)
+        #expect(loaded.inputRanking == settings.inputRanking)
+    }
+
+    @Test func anOlderSaveLoadsWithBothDeviceListsOff() throws {
+        let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true}"#.utf8))
+        #expect(!settings.outputRanking.isOn && settings.outputRanking.entries.isEmpty)
+        #expect(!settings.inputRanking.isOn && settings.inputRanking.entries.isEmpty)
+    }
+
     @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps() throws {
         let suiteName = "KodoTests.aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

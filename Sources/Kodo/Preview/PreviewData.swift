@@ -1,5 +1,6 @@
 import CoreAudio
 import Foundation
+import KodoCore
 
 /// Sample speakers and apps for SwiftUI previews and screenshots.
 @MainActor
@@ -42,6 +43,7 @@ enum PreviewData {
         settings.appVolumes = ["Dia": 0.45, "Discord": 0.8, "Music": 1.3]
         settings.mutedApps = ["Discord"]
         settings.appRoutes = ["Zoom": "airpods"]
+        _ = settings.outputRanking.learn([(uid: "homepod", name: "Kitchen HomePod")])
         return settings
     }
 
