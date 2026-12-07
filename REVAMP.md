@@ -84,7 +84,7 @@ Speaker Sync                          [on]   ← like Wi-Fi's header; a grey not
   🔊 Klipsch KD-400           ────●───────    one line; a subtitle only for "Cutting out"
   ○  AirPods Pro                              not in the room, dimmed
 Apps
-  Dia                         ───●────────
+  Dia ıl.                     ───●────────    playing bars beside the name; apps listed by name
   Discord        muted        ●───────────
   Music                       ────────●──|    past the notch = boosted
 ```

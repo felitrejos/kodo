@@ -18,17 +18,20 @@ struct AppRow: View {
                 .resizable()
                 .interpolation(.high)
                 .frame(width: Design.symbolSize, height: Design.symbolSize)
+                .opacity(app.isPlaying ? 1 : 0.6)
             VStack(alignment: .leading, spacing: 1) {
-                Text(app.name)
-                Text(detail ?? "Playing")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .opacity(detail == nil ? 0 : 1)
-                    .overlay(alignment: .leading) {
-                        if detail == nil {
-                            PlayingBars()
-                        }
+                HStack(spacing: 6) {
+                    Text(app.name)
+                        .opacity(app.isPlaying ? 1 : 0.6)
+                    if app.isPlaying {
+                        PlayingBars()
                     }
+                }
+                if let route = model.mixer.route(for: app) {
+                    Text("On \(route.name)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
             .lineLimit(1)
             .truncationMode(.middle)
@@ -42,10 +45,9 @@ struct AppRow: View {
                 onChange: setVolume)
                 .frame(width: Design.sliderWidth)
         }
-        .opacity(app.isPlaying ? 1 : 0.6)
         .panelRow(Self.id(app), highlight: $highlight)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(app.name), \(detail ?? "playing")")
+        .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", model.mixer.route(for: app).map { "on \($0.name)" }].compactMap(\.self).joined(separator: ", "))
         .accessibilityValue(model.mixer.isMuted(app) ? "Muted" : Double(model.mixer.volume(for: app)).formatted(.percent.precision(.fractionLength(0))))
         .accessibilityAction { toggleMute() }
         .accessibilityAdjustableAction(adjust)
@@ -60,13 +62,6 @@ struct AppRow: View {
             Divider()
             Button("Hide App", systemImage: "eye.slash", action: hide)
         }
-    }
-
-    private var detail: String? {
-        if let route = model.mixer.route(for: app) {
-            return "On \(route.name)"
-        }
-        return app.isPlaying ? nil : "Paused"
     }
 
     private func toggleMute() {
