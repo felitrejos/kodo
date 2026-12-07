@@ -8,8 +8,11 @@ struct MixerTests {
         try #require(model.mixer.apps.first { $0.name == name })
     }
 
-    @Test func playingAppsComeFirstThenByName() {
-        let model = PreviewData.model()
+    @Test func appsKeepTheirPlaceByNameWhetherOrNotTheyPlay() {
+        let apps = PreviewData.apps.map { app in
+            AudioApp(id: app.id, name: app.name, bundleURL: app.bundleURL, processes: app.processes, isPlaying: app.name != "Dia")
+        }
+        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: apps, settings: PreviewData.settings, isSyncOn: false, defaultOutputID: PreviewData.speakers.id)
         #expect(model.mixer.visibleApps.map(\.name) == ["Dia", "Discord", "Music", "Zoom"])
     }
 

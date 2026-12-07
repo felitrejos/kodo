@@ -162,15 +162,13 @@ final class Mixer {
 
     // MARK: - State for the menu
 
-    /// Apps worth a row: playing for more than a moment, played in the last few minutes, or
-    /// adjusted. Never the ones you hid.
+    /// Apps worth a row, by name: playing for more than a moment, played in the last few
+    /// minutes, or adjusted. Never the ones you hid.
     var visibleApps: [AudioApp] {
         apps.filter { app in
             !isHidden(app) && (isAdjusted(app) || listedApps.contains(app.id))
         }
-            .sorted { lhs, rhs in
-                lhs.isPlaying != rhs.isPlaying ? lhs.isPlaying : lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
     /// Apps you hid that are running or installed, for Settings to bring back.
