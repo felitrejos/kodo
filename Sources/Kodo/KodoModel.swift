@@ -35,7 +35,7 @@ final class KodoModel {
         alignment = Alignment(rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodoOutputStatus)
         microphone = Microphone(devices: devices, problems: problems)
-        priority = Priority(store: store, devices: devices)
+        priority = Priority(store: store, devices: devices, rooms: rooms, soundMenu: soundMenu, microphone: microphone)
     }
 
     /// Kodo on this Mac's audio, with the settings saved last time.
@@ -155,17 +155,22 @@ final class KodoModel {
     /// the group picks it up again with its saved volume and delay.
     private func devicesChanged() {
         let wasPlaying = rooms.isSyncPlaying ? Set(rooms.activeOutputs.map(\.uid)) : []
+        let outputUIDs = Set(devices.outputs.map(\.uid))
+        let inputUIDs = Set(devices.inputs.map(\.uid))
         if devices.refreshOutputs() {
             engines.recordDepartures(from: wasPlaying)
         }
-        refreshDefaultOutput()
         // The Mac can switch to a mic before announcing it as connected, so a new list may
         // complete a switch already heard.
         if devices.refreshInputs() {
             _ = devices.refreshDefaultInput()
             microphone.inputMoved()
         }
-        priority.learnDevices()
+        // Before the Mac's output is read again, which may turn Sync off.
+        priority.devicesConnectedOrLeft(
+            outputs: Set(devices.outputs.map(\.uid)) != outputUIDs,
+            inputs: Set(devices.inputs.map(\.uid)) != inputUIDs)
+        refreshDefaultOutput()
         engines.reconcile()
         rooms.rememberBalance()
     }
