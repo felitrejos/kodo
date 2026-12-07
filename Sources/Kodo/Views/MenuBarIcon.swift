@@ -1,7 +1,7 @@
 import AppKit
 
 /// Kodo's menu bar glyph: the taiko drum from the app icon, drawn as a template image so
-/// macOS tints it like any other menu bar icon, with a mic-slash badge while the mic is muted.
+/// macOS tints it like any other menu bar icon.
 @MainActor
 enum MenuBarIcon {
     enum Style {
@@ -11,26 +11,18 @@ enum MenuBarIcon {
         case muted
     }
 
-    private struct Look: Hashable {
-        let style: Style
-        let micMuted: Bool
-    }
-
     private static let size = NSSize(width: 18, height: 18)
-    private static var cache: [Look: NSImage] = [:]
+    private static let cache: [Style: NSImage] = [
+        .filled: draw(.filled),
+        .outlined: draw(.outlined),
+        .muted: draw(.muted),
+    ]
 
-    static func image(_ style: Style, micMuted: Bool) -> NSImage {
-        let look = Look(style: style, micMuted: micMuted)
-        if let image = cache[look] {
-            return image
-        }
-        let image = draw(look)
-        cache[look] = image
-        return image
+    static func image(_ style: Style) -> NSImage {
+        cache[style] ?? draw(style)
     }
 
-    private static func draw(_ look: Look) -> NSImage {
-        let style = look.style
+    private static func draw(_ style: Style) -> NSImage {
         let image = NSImage(size: size, flipped: true) { _ in
             NSColor.black.setStroke()
             NSColor.black.setFill()
@@ -71,10 +63,6 @@ enum MenuBarIcon {
                 slash.lineWidth = 1.5
                 slash.stroke()
             }
-
-            if look.micMuted {
-                drawMicMutedBadge()
-            }
             return true
         }
         image.isTemplate = true
@@ -95,23 +83,6 @@ enum MenuBarIcon {
         }
         path.lineCapStyle = .round
         return path
-    }
-
-    /// A mic-slash in the lower right corner, with a ring of room cut around it.
-    private static func drawMicMutedBadge() {
-        let badge = NSRect(x: 9.5, y: 9.5, width: 8.5, height: 8.5)
-        guard let context = NSGraphicsContext.current else {
-            return
-        }
-        context.saveGraphicsState()
-        context.compositingOperation = .destinationOut
-        NSBezierPath(ovalIn: badge.insetBy(dx: -1.5, dy: -1.5)).fill()
-        context.restoreGraphicsState()
-        let symbol = NSImage(systemSymbolName: "mic.slash.fill", accessibilityDescription: nil)!
-            .withSymbolConfiguration(.init(pointSize: 7.5, weight: .bold))!
-        let size = symbol.size
-        let rect = NSRect(x: badge.midX - size.width / 2, y: badge.midY - size.height / 2, width: size.width, height: size.height)
-        symbol.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
     }
 
     private static func cut(_ path: NSBezierPath, width: CGFloat) {

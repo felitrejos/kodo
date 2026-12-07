@@ -17,9 +17,6 @@ final class KodoModel {
     let engines: Engines
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
-    let microphone: Microphone
-    let priority: Priority
-    let scenes: Scenes
 
     /// Whether the menu is showing. While it's open Kodo follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
@@ -35,9 +32,6 @@ final class KodoModel {
         engines = Engines(devices: devices, rooms: rooms, mixer: mixer, problems: problems)
         alignment = Alignment(rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodoOutputStatus)
-        microphone = Microphone(devices: devices, problems: problems)
-        priority = Priority(store: store, devices: devices, rooms: rooms, soundMenu: soundMenu, microphone: microphone)
-        scenes = Scenes(store: store, rooms: rooms, mixer: mixer, devices: devices, microphone: microphone)
     }
 
     /// Kodo on this Mac's audio, with the settings saved last time.
@@ -48,17 +42,11 @@ final class KodoModel {
     }
 
     /// Fixed sample data for designing the menu without touching any audio.
-    convenience init(
-        previewOutputs: [AudioDevice], inputs: [AudioDevice] = [], mutableInputs: Set<AudioObjectID> = [],
-        apps: [AudioApp], settings: KodoSettings, isSyncOn: Bool, defaultOutputID: AudioObjectID?,
-        defaultInputID: AudioObjectID? = nil, kodoOutputStatus: KodoOutput.Status = .unavailable
-    ) {
+    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodoSettings, isSyncOn: Bool, defaultOutputID: AudioObjectID?, kodoOutputStatus: KodoOutput.Status = .unavailable) {
         var settings = settings
         settings.syncEnabled = isSyncOn
         let store = SettingsStore(preview: settings)
-        let devices = Devices(
-            preview: previewOutputs, defaultOutputID: defaultOutputID,
-            inputs: inputs, mutableInputs: mutableInputs, defaultInputID: defaultInputID, store: store)
+        let devices = Devices(preview: previewOutputs, defaultOutputID: defaultOutputID, store: store)
         self.init(store: store, devices: devices, apps: apps, kodoOutputStatus: kodoOutputStatus)
     }
 
@@ -72,13 +60,8 @@ final class KodoModel {
         engines.reconciled = { [weak alignment] in alignment?.followSyncEngine() }
         devices.listen(
             devicesChanged: { [weak self] in self?.devicesChanged() },
-            outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() },
-            inputChanged: { [weak self] in self?.refreshDefaultInput() },
-            inputMuteChanged: { [weak microphone] in microphone?.followInputMute() })
+            outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() })
         refreshDefaultOutput()
-        _ = devices.refreshDefaultInput()
-        microphone.followInputMute()
-        priority.learnDevices()
         mixer.listenForProcessChanges()
         mixer.refresh()
         _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -108,17 +91,6 @@ final class KodoModel {
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 
-    var muteShortcut: Shortcut? {
-        store.settings.muteShortcut
-    }
-
-    func setMuteShortcut(_ shortcut: Shortcut?) {
-        store.settings.muteShortcut = shortcut
-    }
-
-    /// While Settings records a new mute shortcut, the old one lets go of its keys.
-    var isRecordingShortcut = false
-
     func setMenuOpen(_ open: Bool) {
         guard open != isMenuOpen else {
             return
@@ -126,7 +98,7 @@ final class KodoModel {
         isMenuOpen = open
         devices.setWatchesEveryLevel(open)
         if open {
-            mixer.refreshActivity()
+            mixer.refreshPlayback()
             refreshHardwareLevels()
             engines.checkForDropouts()
         }
@@ -157,30 +129,12 @@ final class KodoModel {
     /// the group picks it up again with its saved volume and delay.
     private func devicesChanged() {
         let wasPlaying = rooms.isSyncPlaying ? Set(rooms.activeOutputs.map(\.uid)) : []
-        let outputUIDs = Set(devices.outputs.map(\.uid))
-        let inputUIDs = Set(devices.inputs.map(\.uid))
         if devices.refreshOutputs() {
             engines.recordDepartures(from: wasPlaying)
         }
-        // The Mac can switch to a mic before announcing it as connected, so a new list may
-        // complete a switch already heard.
-        if devices.refreshInputs() {
-            _ = devices.refreshDefaultInput()
-            microphone.inputMoved()
-        }
-        // Before the Mac's output is read again, which may turn Sync off.
-        priority.devicesConnectedOrLeft(
-            outputs: Set(devices.outputs.map(\.uid)) != outputUIDs,
-            inputs: Set(devices.inputs.map(\.uid)) != inputUIDs)
         refreshDefaultOutput()
         engines.reconcile()
         rooms.rememberBalance()
-    }
-
-    private func refreshDefaultInput() {
-        if devices.refreshDefaultInput() {
-            microphone.inputMoved()
-        }
     }
 
     private func refreshDefaultOutput() {

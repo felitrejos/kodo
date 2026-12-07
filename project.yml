@@ -85,7 +85,7 @@ targets:
     sources:
       - path: Tests/KodoTests
       - path: Sources/Kodo
-        excludes: [KodoApp.swift, Intents]
+        excludes: [KodoApp.swift]
     dependencies:
       - target: KodoCore
     settings:

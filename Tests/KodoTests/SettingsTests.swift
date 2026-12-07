@@ -1,5 +1,4 @@
 import Foundation
-import Carbon.HIToolbox
 import Testing
 
 @MainActor
@@ -21,52 +20,6 @@ struct SettingsTests {
         let saved = #"{"selectedOutputs":["klipsch"],"trims":{"klipsch":0.001}}"#
         let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(saved.utf8))
         #expect(settings.activeGroup.drifts == ["klipsch": 0.001])
-    }
-
-    @Test func theMuteShortcutIsKeptBetweenLaunches() throws {
-        let suiteName = "KodoTests.theMuteShortcutIsKeptBetweenLaunches"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        let shortcut = try #require(Shortcut(event: try keyEvent("m", code: UInt16(kVK_ANSI_M), modifiers: [.control, .option])))
-        var settings = KodoSettings()
-        settings.muteShortcut = shortcut
-        settings.save(to: defaults)
-        #expect(SettingsStore(defaults: defaults).settings.muteShortcut == shortcut)
-    }
-
-    @Test func theDeviceListsAreKeptBetweenLaunches() throws {
-        let suiteName = "KodoTests.theDeviceListsAreKeptBetweenLaunches"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        var settings = KodoSettings()
-        settings.outputRanking.isOn = true
-        _ = settings.outputRanking.learn([(uid: "airpods", name: "AirPods"), (uid: "monitor", name: "Monitor")])
-        settings.outputRanking.setNeverUse(true, for: "monitor")
-        _ = settings.inputRanking.learn([(uid: "mic", name: "MacBook Microphone")])
-        settings.save(to: defaults)
-        let loaded = SettingsStore(defaults: defaults).settings
-        #expect(loaded.outputRanking == settings.outputRanking)
-        #expect(loaded.inputRanking == settings.inputRanking)
-    }
-
-    @Test func anOlderSaveLoadsWithBothDeviceListsOff() throws {
-        let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true}"#.utf8))
-        #expect(!settings.outputRanking.isOn && settings.outputRanking.entries.isEmpty)
-        #expect(!settings.inputRanking.isOn && settings.inputRanking.entries.isEmpty)
-    }
-
-    @Test func scenesAreKeptBetweenLaunchesAndAnOlderSaveHasNone() throws {
-        let suiteName = "KodoTests.scenesAreKeptBetweenLaunchesAndAnOlderSaveHasNone"
-        let defaults = try #require(UserDefaults(suiteName: suiteName))
-        defer { defaults.removePersistentDomain(forName: suiteName) }
-        var settings = KodoSettings()
-        settings.scenes = [SavedScene(
-            name: "Work", groupID: settings.activeGroupID, syncOn: true,
-            apps: ["Zoom": AppMix(volume: 0.5, muted: false, routeUID: "airpods")], inputUID: "mic", micMuted: true)]
-        settings.save(to: defaults)
-        #expect(SettingsStore(defaults: defaults).settings.scenes == settings.scenes)
-        let older = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true}"#.utf8))
-        #expect(older.scenes.isEmpty)
     }
 
     @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps() throws {

@@ -39,22 +39,11 @@ struct PanelKeyboardTests {
         let dia = try #require(model.mixer.visibleApps.first)
         let panel = try await show(model)
         defer { panel.orderOut(nil) }
-        for _ in 0..<(model.devices.listedOutputs.count + 3) {
-            try panel.press(.down)
-        }
-        try panel.press(.return)
-        #expect(model.mixer.isMuted(dia))
-    }
-
-    @Test func returnOnTheMicMutesIt() async throws {
-        let model = PreviewData.model()
-        let panel = try await show(model)
-        defer { panel.orderOut(nil) }
         for _ in 0..<(model.devices.listedOutputs.count + 2) {
             try panel.press(.down)
         }
         try panel.press(.return)
-        #expect(model.microphone.isMuted)
+        #expect(model.mixer.isMuted(dia))
     }
 
     @Test func escapeCloses() async throws {

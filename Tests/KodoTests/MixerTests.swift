@@ -136,7 +136,6 @@ struct MixerTests {
         model.mixer.update(model.mixer.apps.map { app in
             var app = app
             app.isPlaying.toggle()
-            app.isRecording.toggle()
             return app
         })
         #expect(changes.isEmpty)
@@ -153,23 +152,11 @@ struct MixerTests {
         #expect(changes == [.engines, .engines])
     }
 
-    @Test func appsUsingTheMicAreListedHiddenOrNot() {
-        let model = PreviewData.model(hiddenApps: ["Discord"])
-        model.mixer.update(PreviewData.apps.map { app in
-            var app = app
-            app.isRecording = app.id == "Zoom" || app.id == "Discord"
-            return app
-        })
-        #expect(model.mixer.recordingApps.map(\.id) == ["Discord", "Zoom"])
-        model.mixer.setActivity(playing: false, recording: false, for: "Zoom")
-        #expect(model.mixer.recordingApps.map(\.id) == ["Discord"])
-    }
-
     @Test func anAppThatStartsPlayingGetsItsRowAMomentLater() async throws {
         let model = PreviewData.model()
         let radio = AudioApp(id: "Radio", name: "Radio", bundleURL: nil, processes: [8], isPlaying: false)
         model.mixer.update(PreviewData.apps + [radio])
-        model.mixer.setActivity(playing: true, recording: false, for: "Radio")
+        model.mixer.setPlaying(true, for: "Radio")
         #expect(!model.mixer.visibleApps.contains { $0.id == "Radio" })
         let deadline = ContinuousClock.now + .seconds(10)
         while !model.mixer.visibleApps.contains(where: { $0.id == "Radio" }), ContinuousClock.now < deadline {

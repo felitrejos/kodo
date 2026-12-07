@@ -59,29 +59,6 @@ quiet one up to 200%, or scroll over any slider to adjust it. It works whether o
 **Send an app somewhere else.** Put the video call on your AirPods while the
 music keeps playing on the speakers.
 
-**Your mic, one click away.** The menu shows which mic your Mac listens with and
-which apps are recording. Click it to switch to another mic, or mute it. Muted
-stays muted: when your Mac switches to AirPods, Kodo mutes them too, and the
-menu bar drum wears a small crossed-out mic. A mic with no mute switch of its
-own, like an iPhone's, can't be muted, and Kodo tells you so. Set a shortcut in
-Settings to mute and unmute from any app.
-
-**Your devices, in your order.** In Settings, drag your speakers and mics into
-the order you like and turn on Switch Automatically. When a device connects or
-leaves, Kodo switches to the highest one there, so the mic stays on your Mac
-when AirPods connect, or the monitor never plays. Kodo remembers devices that
-aren't connected, so they keep their place. Mark one Never Use to keep it out.
-Whatever you pick yourself stays until the next device comes or goes. While
-Speaker Sync is on, Kodo leaves the Mac's output alone.
-
-**Scenes for what you're doing.** Set things up for work, say: the desk
-group, Zoom on your AirPods, music at 30%, the MacBook mic. Then choose Scenes ▸
-Save Current Setup… in the icon's right-click menu. Kodo saves the group and
-whether Sync is on, the volume, mute and speaker of every app in the list, and the mic and its
-mute. Pick the scene from the same menu to go back to it in one go, or run
-Apply Scene from Shortcuts, Spotlight or Siri ("Apply Work in Kodo"). Apps you
-open later keep their own volume.
-
 **Right in Control Center.** Add Kodo to your Mac's Sound output list and it
 sits next to your other speakers: pick Kodo to play the group, pick anything
 else to go back. Its volume slider turns the whole group up and down. There's

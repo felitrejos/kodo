@@ -12,7 +12,7 @@ enum AudioAppCatalog {
             uniquingKeysWith: { _, latest in latest })
         let ownPID = ProcessInfo.processInfo.processIdentifier
 
-        var grouped: [pid_t: (app: NSRunningApplication, processes: [AudioObjectID], playing: Bool, recording: Bool)] = [:]
+        var grouped: [pid_t: (app: NSRunningApplication, processes: [AudioObjectID], playing: Bool)] = [:]
         var unclaimedPIDs: Set<pid_t> = []
         for process in processes {
             guard let pid = try? process.read(kAudioProcessPropertyPID, default: pid_t(0)), pid != ownPID else {
@@ -32,10 +32,10 @@ enum AudioAppCatalog {
             else {
                 continue
             }
-            var entry = grouped[app.processIdentifier] ?? (app, [], false, false)
+            let playing = isPlaying(process)
+            var entry = grouped[app.processIdentifier] ?? (app, [], false)
             entry.processes.append(process)
-            entry.playing = entry.playing || isPlaying(process)
-            entry.recording = entry.recording || isRecording(process)
+            entry.playing = entry.playing || playing
             grouped[app.processIdentifier] = entry
         }
 
@@ -45,8 +45,7 @@ enum AudioAppCatalog {
                 name: entry.app.localizedName ?? "Unknown",
                 bundleURL: entry.app.bundleURL,
                 processes: entry.processes.sorted(),
-                isPlaying: entry.playing,
-                isRecording: entry.recording)
+                isPlaying: entry.playing)
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return (apps, unclaimedPIDs)
@@ -55,11 +54,6 @@ enum AudioAppCatalog {
     /// Whether a process is sending audio to an output right now.
     static func isPlaying(_ process: AudioObjectID) -> Bool {
         ((try? process.read(kAudioProcessPropertyIsRunningOutput, default: UInt32(0))) ?? 0) != 0
-    }
-
-    /// Whether a process is listening to an input right now.
-    static func isRecording(_ process: AudioObjectID) -> Bool {
-        ((try? process.read(kAudioProcessPropertyIsRunningInput, default: UInt32(0))) ?? 0) != 0
     }
 
     /// The .app a process belongs to. System daemons have none and are left out, so their

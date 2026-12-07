@@ -347,25 +347,19 @@ final class Rooms {
         changed(.syncState)
     }
 
-    /// Hands the Mac back to a real speaker if it's playing to Kodo, so it isn't left silent.
+    /// Hands the Mac back to a real speaker if it's playing to Kodo, so it isn't left silent:
+    /// the one it played through before, else the group's lead, else the built-in speakers.
     func leaveKodoOutput() {
         guard let kodoOutput = devices.kodoOutput, AudioDevice.defaultOutputID == kodoOutput.id else {
             return
         }
-        if let outputAfterSync {
-            makeDefault(outputAfterSync)
-        }
-    }
-
-    /// Where the Mac goes when it leaves Kodo's output: your highest speaker while your
-    /// speaker list is on, else the one it played through before, else the group's lead,
-    /// else the built-in speakers.
-    var outputAfterSync: AudioDevice? {
-        store.settings.outputRanking.best(of: devices.listedOutputs)
-            ?? devices.outputs.first { $0.uid == store.settings.lastOutputUID }
+        let target = devices.outputs.first { $0.uid == store.settings.lastOutputUID }
             ?? leadSpeaker
             ?? devices.outputs.first { $0.transport == .builtIn }
             ?? devices.outputs.first
+        if let target {
+            makeDefault(target)
+        }
     }
 
     private func makeDefault(_ output: AudioDevice) {

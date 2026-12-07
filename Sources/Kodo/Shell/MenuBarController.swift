@@ -37,14 +37,11 @@ final class MenuBarController: NSObject {
         panel.closes = { [weak self] in self?.close() }
         panel.opensSettings = { [weak self] in self?.openSettings() }
         iconMenu.opensSettings = { [weak self] in self?.openSettings() }
-        Task { [rooms = model.rooms, microphone = model.microphone] in
-            var shown: NSImage?
-            for await (image, micMuted) in Observations({
-                (MenuBarIcon.image(rooms.menuBarStyle, micMuted: microphone.isMuted), microphone.isMuted)
-            }) where image !== shown {
-                button.image = image
-                button.setAccessibilityValue(micMuted ? "Microphone muted" : nil)
-                shown = image
+        Task { [rooms = model.rooms] in
+            var shown: MenuBarIcon.Style?
+            for await style in Observations({ rooms.menuBarStyle }) where style != shown {
+                button.image = MenuBarIcon.image(style)
+                shown = style
             }
         }
     }
@@ -73,12 +70,12 @@ final class MenuBarController: NSObject {
 
     private func openSettings() {
         close()
-        NSApp.activate()
-        EnvironmentValues().openSettings()
-        // An agent app's Settings window opens behind the front app unless it's ordered front.
-        Task {
-            NSApp.windows.first { $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window" }?.orderFrontRegardless()
+        // macOS 26 refuses a plain activate() while another app is active, which leaves
+        // Settings unfocused; activating from that app works.
+        if let front = NSWorkspace.shared.frontmostApplication {
+            NSRunningApplication.current.activate(from: front)
         }
+        EnvironmentValues().openSettings()
     }
 
     private func open() {

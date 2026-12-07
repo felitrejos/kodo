@@ -13,15 +13,6 @@ extension AudioDevice {
         try AudioObjectID.system.write(kAudioHardwarePropertyDefaultOutputDevice, id)
     }
 
-    static var defaultInputID: AudioObjectID? {
-        let id = (try? AudioObjectID.system.read(kAudioHardwarePropertyDefaultInputDevice, default: AudioObjectID(0))) ?? 0
-        return id == kAudioObjectUnknown ? nil : id
-    }
-
-    func makeDefaultInput() throws {
-        try AudioObjectID.system.write(kAudioHardwarePropertyDefaultInputDevice, id)
-    }
-
     private static var volumeAddress: AudioObjectPropertyAddress {
         AudioObjectID.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: kAudioObjectPropertyScopeOutput)
     }
@@ -51,26 +42,13 @@ extension AudioDevice {
         AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &volume)
     }
 
+    private static var muteAddress: AudioObjectPropertyAddress {
+        AudioObjectID.address(kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput)
+    }
+
     /// The device's own mute switch, if it has one.
     var hardwareMute: Bool? {
-        mute(scope: kAudioObjectPropertyScopeOutput)
-    }
-
-    func setHardwareMute(_ muted: Bool) {
-        try? id.write(kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput, UInt32(muted ? 1 : 0))
-    }
-
-    /// The mic's own mute switch, if it has one. The iPhone's mic, for one, has none.
-    var inputMute: Bool? {
-        mute(scope: kAudioObjectPropertyScopeInput)
-    }
-
-    func setInputMute(_ muted: Bool) throws {
-        try id.write(kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput, UInt32(muted ? 1 : 0))
-    }
-
-    private func mute(scope: AudioObjectPropertyScope) -> Bool? {
-        var address = AudioObjectID.address(kAudioDevicePropertyMute, scope: scope)
+        var address = Self.muteAddress
         var settable: DarwinBoolean = false
         guard
             AudioObjectHasProperty(id, &address),
@@ -79,6 +57,17 @@ extension AudioDevice {
         else {
             return nil
         }
-        return (try? id.read(kAudioDevicePropertyMute, scope: scope, default: UInt32(0))).map { $0 != 0 }
+        var muted: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, &muted) == noErr else {
+            return nil
+        }
+        return muted != 0
+    }
+
+    func setHardwareMute(_ muted: Bool) {
+        var address = Self.muteAddress
+        var value: UInt32 = muted ? 1 : 0
+        AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
     }
 }

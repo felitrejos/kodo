@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The panel: the room's status, its speakers, the mic, then the apps playing. The arrow keys move
+/// The panel: the room's status, its speakers, then the apps playing. The arrow keys move
 /// between rows and change their volume, Return toggles a row and Escape closes the panel.
 struct MenuContent: View {
     let model: KodoModel
@@ -33,10 +33,6 @@ struct MenuContent: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     speakers
-                    if let input = model.microphone.input {
-                        section("Microphone")
-                        MicRow(model: model, input: input, highlight: $highlight)
-                    }
                     section("Apps")
                     apps
                 }
@@ -104,9 +100,6 @@ struct MenuContent: View {
             choices.append(KeyChoice(id: AlignRow.id) {
                 model.alignment.isCalibrating ? model.alignment.cancelCalibration() : model.alignment.calibrate()
             })
-        }
-        if model.microphone.input != nil {
-            choices.append(KeyChoice(id: MicRow.id) { model.microphone.toggleMute() })
         }
         choices += model.mixer.visibleApps.map { app in
             KeyChoice(id: AppRow.id(app)) {

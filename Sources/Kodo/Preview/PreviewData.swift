@@ -1,6 +1,5 @@
 import CoreAudio
 import Foundation
-import KodoCore
 
 /// Sample speakers and apps for SwiftUI previews and screenshots.
 @MainActor
@@ -10,9 +9,6 @@ enum PreviewData {
     static let airPods = AudioDevice(id: 3, uid: "airpods", name: "AirPods Pro", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
     static let airPodsMax = AudioDevice(id: 5, uid: "airpodsmax", name: "AirPods Max", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
     static let display = AudioDevice(id: 4, uid: "display", name: "LG UltraFine", transport: .display, outputChannels: 2, inputChannels: 0)
-    static let macMicrophone = AudioDevice(id: 6, uid: "mic", name: "MacBook Pro Microphone", transport: .builtIn, outputChannels: 0, inputChannels: 1)
-    /// An iPhone used as a Continuity mic, which has no mute switch.
-    static let iPhone = AudioDevice(id: 7, uid: "iphone", name: "iPhone Microphone", transport: .other, outputChannels: 0, inputChannels: 1)
 
     static func app(_ name: String, at path: String, processes: [AudioObjectID], playing: Bool) -> AudioApp {
         AudioApp(id: name, name: name, bundleURL: URL(filePath: path), processes: processes, isPlaying: playing)
@@ -43,17 +39,12 @@ enum PreviewData {
         settings.appVolumes = ["Dia": 0.45, "Discord": 0.8, "Music": 1.3]
         settings.mutedApps = ["Discord"]
         settings.appRoutes = ["Zoom": "airpods"]
-        _ = settings.outputRanking.learn([(uid: "homepod", name: "Kitchen HomePod")])
         return settings
     }
 
     static func model(isSyncOn: Bool = true, kodoOutputStatus: KodoOutput.Status = .unavailable, hiddenApps: Set<String> = []) -> KodoModel {
         var settings = settings
         settings.hiddenApps = hiddenApps
-        return KodoModel(
-            previewOutputs: [speakers, klipsch, airPods, airPodsMax, display],
-            inputs: [macMicrophone, airPods, airPodsMax, iPhone], mutableInputs: [macMicrophone.id, airPods.id, airPodsMax.id],
-            apps: apps, settings: settings, isSyncOn: isSyncOn,
-            defaultOutputID: klipsch.id, defaultInputID: macMicrophone.id, kodoOutputStatus: kodoOutputStatus)
+        return KodoModel(previewOutputs: [speakers, klipsch, airPods, airPodsMax, display], apps: apps, settings: settings, isSyncOn: isSyncOn, defaultOutputID: klipsch.id, kodoOutputStatus: kodoOutputStatus)
     }
 }
