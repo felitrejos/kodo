@@ -7,7 +7,7 @@
 public enum SyncCheck {
     /// Arrival times that are this close are already in step.
     public static let tolerance = 0.001
-    /// Anything bigger is a moved speaker or a bad listen, which is Fine-tune's job.
+    /// Anything bigger is a moved speaker or a bad listen, which is Align's job.
     public static let largestCorrection = 0.03
 
     /// Each speaker's arrival time, or nil when the listens don't tell a clear story.

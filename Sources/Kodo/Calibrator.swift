@@ -10,7 +10,7 @@ struct Measurement: Codable, Equatable {
     var spread: Double
 }
 
-/// What a fine-tune found for each speaker.
+/// What aligning found for each speaker.
 struct CalibrationOutcome {
     var measurements: [String: Measurement] = [:]
     /// Heard, but the runs disagreed too much to trust any of them.

@@ -190,7 +190,7 @@ struct RoomsTests {
         #expect(changes == [.syncState])
     }
 
-    @Test func aFineTuneReplacesMeasurementsFromAnotherLead() {
+    @Test func anAlignmentReplacesMeasurementsFromAnotherLead() {
         let model = model(measuredWith: "speakers")
         var changes: [AudioChange] = []
         model.rooms.changed = { changes.append($0) }
@@ -203,7 +203,7 @@ struct RoomsTests {
         #expect(changes == [.mix, .mix])
     }
 
-    @Test func aFineTuneWithTheSameLeadKeepsOtherSpeakersButDropsUnsteadyOnes() {
+    @Test func anAlignmentWithTheSameLeadKeepsOtherSpeakersButDropsUnsteadyOnes() {
         let model = model(measuredWith: "klipsch")
         let klipschNow = Measurement(latency: 0.25, spread: 0)
         model.rooms.recordCalibration(CalibrationOutcome(measurements: ["klipsch": klipschNow], unsteady: ["speakers"]), leadUID: "klipsch")

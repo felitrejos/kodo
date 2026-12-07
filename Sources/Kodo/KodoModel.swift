@@ -30,7 +30,7 @@ final class KodoModel {
         rooms = Rooms(store: store, devices: devices, problems: problems)
         mixer = Mixer(store: store, devices: devices, apps: apps)
         engines = Engines(devices: devices, rooms: rooms, mixer: mixer, problems: problems)
-        alignment = Alignment(store: store, rooms: rooms, mixer: mixer, engines: engines, problems: problems)
+        alignment = Alignment(rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodoOutputStatus)
     }
 
@@ -57,6 +57,7 @@ final class KodoModel {
         rooms.changed = handle
         mixer.changed = handle
         engines.kodoEngineStopping = { [weak alignment] in alignment?.cancelCalibration() }
+        engines.reconciled = { [weak alignment] in alignment?.followSyncEngine() }
         devices.listen(
             devicesChanged: { [weak self] in self?.devicesChanged() },
             outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() })
@@ -73,7 +74,6 @@ final class KodoModel {
         }
         engines.reconcile()
         rooms.rememberBalance()
-        alignment.scheduleSyncChecks()
         publishControlState()
     }
 

@@ -88,7 +88,7 @@ final class Rooms {
     /// The speaker the group follows: its clock drives the others. Kodo picks the wireless
     /// speaker with the most delay, usually the one the rest already wait for, because a
     /// Bluetooth link is the part most likely to crackle when its audio is resampled; wired
-    /// speakers take resampling in stride. Fine-tune then lines the rest up with it.
+    /// speakers take resampling in stride. Align then lines the rest up with it.
     var leadSpeaker: AudioDevice? {
         let active = activeOutputs
         let wireless = active.filter(\.isWireless)
@@ -98,7 +98,7 @@ final class Rooms {
         return active.first { $0.transport == .builtIn } ?? active.first
     }
 
-    /// The group's fine-tune results, if they were measured with today's lead.
+    /// The group's alignment results, if they were measured with today's lead.
     private var measurements: [String: Measurement] {
         group.measuredLeadUID == leadSpeaker?.uid ? group.measurements : [:]
     }
@@ -291,7 +291,7 @@ final class Rooms {
 
     // MARK: - Alignment
 
-    /// Keeps a fine-tune's results for the group, measured with `leadUID` as the clock.
+    /// Keeps an alignment's results for the group, measured with `leadUID` as the clock.
     func recordCalibration(_ outcome: CalibrationOutcome, leadUID: String) {
         // Measurements under another lead don't mix with these; start over.
         if group.measuredLeadUID != leadUID {
@@ -310,7 +310,7 @@ final class Rooms {
         changed(.mix)
     }
 
-    /// Adds the extra delay Keep in Sync heard each speaker needs.
+    /// Adds the extra delay the sync check heard each speaker needs.
     func addDrifts(_ corrections: [String: Double]) {
         store.settings.activeGroup.drifts.merge(corrections) { $0 + $1 }
         changed(.mix)

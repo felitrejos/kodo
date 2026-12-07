@@ -47,7 +47,7 @@ build/Kodo.app/Contents/MacOS/Kodo --list-apps     # apps with audio, and which 
 | `Sources/Kodo/Apps` | Finding which apps play audio, with helper processes grouped under their app. |
 | `Sources/Kodo/Shell` | The menu bar icon, the panel under it, its right-click menu, and opening Settings. |
 | `Sources/Kodo/Views` | The menu and Settings, one view per file, with shared sizes and timings in `Design.swift`. |
-| `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Fine-tune and Keep in Sync), `SoundMenuDriver`, `Problems` (the message the menu and Settings show) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
+| `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Align and its sync check), `SoundMenuDriver`, `Problems` (the message the menu and Settings show) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
 | `Driver` | The audio driver behind Kodo's entry in the Sound output list, in C. |
 | `Controls` | The Speaker Sync control for Control Center, an app extension. |
 | `Tests` | `KodoCoreTests` for the signal processing, `KodoTests` for the app. |
@@ -122,8 +122,8 @@ control switches Sync by opening `kodo://sync/on` or `kodo://sync/off`, which
 also launches Kodo when it isn't running. Ad-hoc signing is enough for macOS to
 list it under Edit Controls.
 
-**Fine-tuning.** Reported latencies are approximate; the aggregate ignores the
-built-in speakers' stream latency, for one. Fine-tuning plays a 0.4 s
+**Aligning.** Reported latencies are approximate; the aggregate ignores the
+built-in speakers' stream latency, for one. Align plays a 0.4 s
 logarithmic sweep through one speaker at a time and records the microphone in
 a separate callback. Both sides are stamped with host time, so an FFT
 cross-correlation gives each speaker's arrival time. Five runs per speaker,
@@ -133,7 +133,7 @@ depending on its company, and to the lead they were measured with, since
 resampling adds a little delay to every other speaker. A speaker's runs must
 agree: five chirps, at least three within 3 ms.
 
-**Keep in Sync.** Every ten minutes while a fine-tuned group plays, Kodo records
+**The sync check.** Every ten minutes while an aligned group plays, Kodo records
 three seconds of the microphone and compares it with what it played, using
 GCC-PHAT, which keeps only the phase of the cross spectrum so every speaker's
 arrival becomes a sharp spike even in music. To tell the spikes apart, it moves
@@ -158,7 +158,7 @@ over one buffer, so the moves don't click.
 - Listen, don't poll. Apps, playback, devices and levels all reach Kodo through
   Core Audio listeners and the list of running apps, so an idle Kodo with the
   menu closed wakes for nothing. The only repeating timers are the dropout check
-  while Sync plays and Keep in Sync's check while that setting is on.
+  and the sync check, both only while Sync plays. The sync check only listens once a group is aligned.
 - Give `Binding(get:set:)` a closure, `set: { model.rooms.choose($0) }`, never a bare
   method like `set: model.rooms.choose`. Swift 6.3, which CI uses, crashes while
   building the conversion for a main-actor method passed that way.

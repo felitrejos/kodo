@@ -22,8 +22,8 @@ struct SettingsTests {
         #expect(settings.activeGroup.drifts == ["klipsch": 0.001])
     }
 
-    @Test func aNewLaunchDropsWildFineTunesAndUntouchedFullVolumeApps() throws {
-        let suiteName = "KodoTests.aNewLaunchDropsWildFineTunesAndUntouchedFullVolumeApps"
+    @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps() throws {
+        let suiteName = "KodoTests.aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         var settings = KodoSettings()
@@ -46,15 +46,15 @@ struct SettingsTests {
         defaults.removePersistentDomain(forName: suiteName)
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SettingsStore(defaults: defaults)
-        store.settings.keepsInSync = true
+        store.settings.declinedSoundMenu = true
         store.settings.syncEnabled = true
-        #expect(!KodoSettings.load(from: defaults).keepsInSync)
+        #expect(!KodoSettings.load(from: defaults).declinedSoundMenu)
         let deadline = ContinuousClock.now + .seconds(5)
-        while !KodoSettings.load(from: defaults).keepsInSync, ContinuousClock.now < deadline {
+        while !KodoSettings.load(from: defaults).declinedSoundMenu, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(50))
         }
         let saved = KodoSettings.load(from: defaults)
-        #expect(saved.keepsInSync)
+        #expect(saved.declinedSoundMenu)
         #expect(saved.syncEnabled)
     }
 
@@ -63,8 +63,8 @@ struct SettingsTests {
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SettingsStore(defaults: defaults)
-        store.settings.keepsInSync = true
+        store.settings.declinedSoundMenu = true
         store.saveNow()
-        #expect(KodoSettings.load(from: defaults).keepsInSync)
+        #expect(KodoSettings.load(from: defaults).declinedSoundMenu)
     }
 }

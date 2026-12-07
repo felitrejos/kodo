@@ -2,7 +2,7 @@ import Foundation
 
 /// A saved set of speakers that play together, like "Living room" or "Desk".
 ///
-/// Fine-tune results belong to the group, not the speaker: the aggregate pads each member
+/// Alignment results belong to the group, not the speaker: the aggregate pads each member
 /// to the slowest one, so the same speaker measures differently next to different company.
 struct SpeakerGroup: Codable, Equatable, Identifiable {
     var id = UUID()
@@ -13,7 +13,7 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
     /// Speakers muted within the group. They stay in it, so unmuting is instant.
     var mutedOutputs: Set<String> = []
     var measurements: [String: Measurement] = [:]
-    /// Automatic corrections per speaker, in seconds, which the next fine-tune clears.
+    /// Automatic corrections per speaker, in seconds, which the next Align clears.
     var drifts: [String: Double] = [:]
     var calibratedAt: Date?
     /// The lead when the measurements were taken. Resampling adds a little delay to every
@@ -38,7 +38,7 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
         let trims = try legacy.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
         drifts.merge(trims, uniquingKeysWith: +)
         calibratedAt = try container.decodeIfPresent(Date.self, forKey: .calibratedAt)
-        // Fine-tunes from before leads existed always had the built-in speakers as the clock.
+        // Alignments from before leads existed always had the built-in speakers as the clock.
         measuredLeadUID = try container.decodeIfPresent(String.self, forKey: .measuredLeadUID)
             ?? (measurements["BuiltInSpeakerDevice"] != nil ? "BuiltInSpeakerDevice" : nil)
     }

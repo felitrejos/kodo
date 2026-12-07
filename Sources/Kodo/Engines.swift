@@ -12,6 +12,8 @@ final class Engines {
 
     /// Called before Kodo's engine stops, so nothing keeps measuring through it.
     @ObservationIgnored var kodoEngineStopping: () -> Void = {}
+    /// Called after every reconcile, which may have started or stopped Kodo's engine.
+    @ObservationIgnored var reconciled: () -> Void = {}
 
     /// One running engine with the taps that feed it.
     private struct Slot {
@@ -111,6 +113,7 @@ final class Engines {
         applyMix()
         watchEngineDevices()
         watchForDropouts()
+        reconciled()
     }
 
     private func stop(_ destination: Destination) {
@@ -120,7 +123,7 @@ final class Engines {
         slots[destination] = nil
     }
 
-    /// Applies every engine's delays and volumes. Keep in Sync moves one speaker a little
+    /// Applies every engine's delays and volumes. The sync check moves one speaker a little
     /// later while it listens, to tell that speaker's arrival apart from the others.
     func applyMix(moving movedOutput: AudioDevice? = nil) {
         for (destination, slot) in slots {

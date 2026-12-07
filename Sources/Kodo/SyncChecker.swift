@@ -17,7 +17,7 @@ struct SyncChecker {
         case inStep
         /// Extra delay to add per speaker UID.
         case corrected([String: Double])
-        /// Too quiet, too noisy, or too far off to trust; Fine-tune can sort it out.
+        /// Too quiet, too noisy, or too far off to trust; aligning again can sort it out.
         case unclear
     }
 

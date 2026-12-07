@@ -22,9 +22,6 @@ struct KodoSettings: Codable, Equatable {
     /// Apps you hid from the menu. Kodo leaves them alone at full volume.
     var hiddenApps: Set<String> = []
 
-    /// Whether Kodo may listen to the music now and then to keep a group in step.
-    var keepsInSync = false
-
     /// The real speaker the Mac played through before you picked Kodo in Sound, to go back
     /// to when Sync turns off.
     var lastOutputUID: String?
@@ -41,7 +38,7 @@ struct KodoSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
-        case appVolumes, mutedApps, appRoutes, boostedApps, hiddenApps, keepsInSync, lastOutputUID, declinedSoundMenu, skippedDriverVersion
+        case appVolumes, mutedApps, appRoutes, boostedApps, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion
         // From before groups existed, read once to build the first group.
         case selectedOutputs, volumes, mutedOutputs, measurements, trims, calibratedAt
     }
@@ -70,7 +67,6 @@ struct KodoSettings: Codable, Equatable {
         appRoutes = try container.decodeIfPresent([String: String].self, forKey: .appRoutes) ?? [:]
         boostedApps = try container.decodeIfPresent(Set<String>.self, forKey: .boostedApps) ?? []
         hiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenApps) ?? []
-        keepsInSync = try container.decodeIfPresent(Bool.self, forKey: .keepsInSync) ?? false
         lastOutputUID = try container.decodeIfPresent(String.self, forKey: .lastOutputUID)
         declinedSoundMenu = try container.decodeIfPresent(Bool.self, forKey: .declinedSoundMenu) ?? false
         skippedDriverVersion = try container.decodeIfPresent(String.self, forKey: .skippedDriverVersion)
@@ -87,7 +83,6 @@ struct KodoSettings: Codable, Equatable {
         try container.encode(appRoutes, forKey: .appRoutes)
         try container.encode(boostedApps, forKey: .boostedApps)
         try container.encode(hiddenApps, forKey: .hiddenApps)
-        try container.encode(keepsInSync, forKey: .keepsInSync)
         try container.encodeIfPresent(lastOutputUID, forKey: .lastOutputUID)
         try container.encode(declinedSoundMenu, forKey: .declinedSoundMenu)
         try container.encodeIfPresent(skippedDriverVersion, forKey: .skippedDriverVersion)
@@ -115,7 +110,7 @@ struct KodoSettings: Codable, Equatable {
         abs(volume - 1) < 0.005
     }
 
-    /// Drops what shouldn't carry over into a new launch: fine-tunes whose runs disagreed
+    /// Drops what shouldn't carry over into a new launch: alignments whose runs disagreed
     /// wildly, from before results had to agree, where the approximate alignment is safer;
     /// and apps left at full volume and otherwise untouched, which Kodo shouldn't capture.
     mutating func tidyForLaunch() {

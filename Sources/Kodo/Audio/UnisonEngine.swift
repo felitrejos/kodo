@@ -60,7 +60,7 @@ final class UnisonEngine {
             kAudioAggregateDeviceIsPrivateKey: 1,
             kAudioAggregateDeviceIsStackedKey: 0,
             // Auto-start would hold the engine until a tapped app makes a sound, so in a quiet
-            // room the fine-tune chirp never got to play.
+            // room the alignment chirp never got to play.
             kAudioAggregateDeviceTapAutoStartKey: 0,
             kAudioAggregateDeviceSubDeviceListKey: outputs.map { output in
                 [

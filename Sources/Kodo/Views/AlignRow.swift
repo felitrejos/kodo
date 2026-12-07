@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Fine-tune: timing each speaker with a chirp and the Mac's microphone.
-struct CalibrateRow: View {
-    static let id = "fine-tune"
+/// Align: timing each speaker with a chirp and the Mac's microphone, then keeping them in
+/// step by listening to the music now and then.
+struct AlignRow: View {
+    static let id = "align"
 
     let model: KodoModel
     @Binding var highlight: String?
@@ -26,7 +27,7 @@ struct CalibrateRow: View {
                     .controlSize(.small)
             } else {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Fine-tune")
+                    Text("Align")
                     Text(note)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
@@ -39,7 +40,7 @@ struct CalibrateRow: View {
         .panelRow(Self.id, highlight: $highlight)
         .onTapGesture(perform: calibrate)
         .disabled(!isAvailable)
-        .help("Times each speaker with a short chirp and your Mac's microphone, for an exact match")
+        .help("Times each speaker with a short chirp and your Mac's microphone, then listens to the music every 10 minutes to keep them in step")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { calibrate() }
@@ -63,14 +64,15 @@ struct CalibrateRow: View {
         if model.rooms.needsCalibration {
             return "Approximate sync"
         }
-        if model.alignment.keepsInSync, let check = model.alignment.lastSyncCheck {
+        let group = model.rooms.group
+        if let check = model.alignment.lastSyncCheck, check.groupID == group.id, check.date > group.calibratedAt ?? .distantPast {
             let when = check.date.formatted(.relative(presentation: .named))
             return check.result == .unclear ? "Couldn't check \(when)" : "Kept in sync \(when)"
         }
-        guard let date = model.rooms.group.calibratedAt else {
-            return "Fine-tuned"
+        guard let date = group.calibratedAt else {
+            return "Aligned"
         }
-        return "Fine-tuned \(date.formatted(.relative(presentation: .named)))"
+        return "Aligned \(date.formatted(.relative(presentation: .named)))"
     }
 
     private func calibrate() {

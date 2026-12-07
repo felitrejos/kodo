@@ -36,6 +36,6 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Kodo captures what your Mac plays so it can replay it through all your speakers in sync.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Kodo listens for a short chirp from each speaker to measure its delay. It only uses the microphone while calibrating.</string>
+	<string>Kodo listens for a short chirp from each speaker to line them up. After that, while they play, it listens to the music for a few seconds every 10 minutes to keep them in step.</string>
 </dict>
 </plist>

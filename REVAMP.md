@@ -76,7 +76,7 @@ One focus, so the icon earns its place every day:
 | Today | Change |
 |---|---|
 | Four ways to turn Sync on (switch, Control Center, picking Kodo in the Sound menu, the offer card) | One idea of "on": a room is playing. Keep the panel and the Control Center control. The Sound menu keeps the driver: picking Kodo there plays the room. |
-| Fine-tune, plus Keep in Sync in the ⋯ menu, plus ±2 ms Nudge in the details popover | One "Align" action. Keep in Sync becomes how it works, not a hidden switch. Drop Nudge (the trims it stores have no reset). Nudge removed in step 7; saved trims carry over as automatic corrections. |
+| Fine-tune, plus Keep in Sync in the ⋯ menu, plus ±2 ms Nudge in the details popover | One "Align" action. Keep in Sync becomes how it works, not a hidden switch. Drop Nudge (the trims it stores have no reset). Done in step 7: the Align row and its sync check have no switch, and saved trims carry over as automatic corrections. |
 | Sample-rate picker in the details popover | Removed in step 1 (21b5959). The popover shows the rate read-only. |
 | One-time "Add Kodo to the Sound menu" card | Move to the first launch and the right-click menu. |
 | Hover-only ⓘ and route buttons (invisible but still clickable) | Remove. Details and routing move to the row's right-click menu. |
@@ -157,7 +157,7 @@ Each step is a commit or a small series, merged only on your yes.
    - Sign with a stable self-signed certificate, so permissions survive updates. Releases stay a DMG on GitHub Releases.
    - Let CI cache XcodeGen and stop running the tests twice.
 3. **Split `KodoModel`** into focused, tested types, with no behaviour change:
-   - `Rooms` (groups, alignment, Keep in Sync)
+   - `Rooms` (groups and alignment)
    - `Mixer` (app volume and routes)
    - `Devices` (device list, default output, volume keys)
    - `SoundMenuDriver` (install and remove)

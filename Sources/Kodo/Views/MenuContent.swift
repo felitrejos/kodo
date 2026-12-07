@@ -72,7 +72,7 @@ struct MenuContent: View {
             SpeakerRow(model: model, output: output, highlight: $highlight)
         }
         if model.rooms.isSyncOn {
-            CalibrateRow(model: model, highlight: $highlight)
+            AlignRow(model: model, highlight: $highlight)
         }
         if model.devices.hiddenOutputCount > 0 {
             footer(model.devices.showsHiddenOutputs ? "Hide Hidden Speakers" : "Show \(model.devices.hiddenOutputCount) Hidden") {
@@ -112,7 +112,7 @@ struct MenuContent: View {
             }
         }
         if model.rooms.isSyncOn {
-            choices.append(KeyChoice(id: CalibrateRow.id) {
+            choices.append(KeyChoice(id: AlignRow.id) {
                 model.alignment.isCalibrating ? model.alignment.cancelCalibration() : model.alignment.calibrate()
             })
         }

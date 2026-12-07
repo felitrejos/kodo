@@ -78,7 +78,7 @@ struct DeviceInspector: View {
         }
     }
 
-    /// What fine-tuning means for this speaker, in terms of what you hear. The raw
+    /// What aligning means for this speaker, in terms of what you hear. The raw
     /// measurement includes delays every speaker shares, so only the difference is shown.
     private var syncStatus: String {
         guard model.rooms.measurement(for: output) != nil, let delay = model.rooms.delay(for: output) else {

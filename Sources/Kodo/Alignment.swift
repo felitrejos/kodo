@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// Lines a group's speakers up by ear: Fine-tune plays a chirp through each one, and Keep
-/// in Sync listens to the music now and then to catch drift.
+/// Lines a group's speakers up by ear: Align plays a chirp through each one, then a check
+/// listens to the music now and then to catch drift.
 @MainActor
 @Observable
 final class Alignment {
@@ -13,21 +13,19 @@ final class Alignment {
     }
 
     private(set) var calibration: CalibrationProgress?
-    /// When Keep in Sync last listened, and what it found.
-    private(set) var lastSyncCheck: (date: Date, result: SyncChecker.Result)?
+    /// When the sync check last listened to a group, and what it found.
+    private(set) var lastSyncCheck: (groupID: UUID, date: Date, result: SyncChecker.Result)?
 
     @ObservationIgnored private var calibrationTask: Task<Void, Never>?
     @ObservationIgnored private var syncCheckTask: Task<Void, Never>?
-    /// How often Keep in Sync listens while music plays.
+    /// How often the sync check listens while music plays.
     private static let syncCheckInterval: Duration = .seconds(10 * 60)
-    private let store: SettingsStore
     private let rooms: Rooms
     private let mixer: Mixer
     private let engines: Engines
     private let problems: Problems
 
-    init(store: SettingsStore, rooms: Rooms, mixer: Mixer, engines: Engines, problems: Problems) {
-        self.store = store
+    init(rooms: Rooms, mixer: Mixer, engines: Engines, problems: Problems) {
         self.rooms = rooms
         self.mixer = mixer
         self.engines = engines
@@ -38,11 +36,7 @@ final class Alignment {
         calibration != nil
     }
 
-    var keepsInSync: Bool {
-        store.settings.keepsInSync
-    }
-
-    /// Fine-tuning lines speakers up against each other, so it takes two.
+    /// Aligning lines speakers up against each other, so it takes two.
     var canCalibrate: Bool {
         rooms.activeOutputs.count >= 2
     }
@@ -59,36 +53,23 @@ final class Alignment {
         calibrationTask?.cancel()
     }
 
-    /// Turns on listening to the music now and then, asking for the microphone first.
-    func setKeepsInSync(_ on: Bool) {
-        problems.clear()
-        guard on else {
-            store.settings.keepsInSync = false
-            scheduleSyncChecks()
-            return
-        }
-        Task {
-            guard await microphoneAllowed() else {
-                problems.show("Keep in Sync needs the microphone. Allow it in System Settings → Privacy & Security → Microphone.")
-                return
-            }
-            store.settings.keepsInSync = true
-            scheduleSyncChecks()
-        }
-    }
+    // MARK: - Sync check
 
-    // MARK: - Keep in Sync
-
-    /// Whether a check can run now: a fine-tuned group playing, with music to listen to.
+    /// Whether a check can run now: an aligned group playing, with music to listen to.
     private var canCheckSync: Bool {
-        store.settings.keepsInSync && rooms.isSyncPlaying && canCalibrate && !rooms.needsCalibration
+        rooms.isSyncPlaying && canCalibrate && !rooms.needsCalibration
             && !isCalibrating && mixer.apps.contains(where: \.isPlaying)
             && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     }
 
-    func scheduleSyncChecks() {
-        syncCheckTask?.cancel()
-        guard store.settings.keepsInSync else {
+    /// Runs the sync check every 10 minutes while Kodo's engine runs, and stops with it.
+    func followSyncEngine() {
+        guard engines.syncEngine != nil else {
+            syncCheckTask?.cancel()
+            syncCheckTask = nil
+            return
+        }
+        guard syncCheckTask == nil else {
             return
         }
         syncCheckTask = Task { [weak self] in
@@ -120,21 +101,21 @@ final class Alignment {
             if case .corrected(let corrections) = result {
                 rooms.addDrifts(corrections)
             }
-            lastSyncCheck = (.now, result)
+            lastSyncCheck = (groupID, .now, result)
         } catch {
             // A missed check is harmless; the next one tries again.
         }
     }
 
-    // MARK: - Fine-tune
+    // MARK: - Align
 
     private func runCalibration() async {
         guard await microphoneAllowed() else {
-            problems.show("Kodo needs the microphone to fine-tune. Allow it in System Settings → Privacy & Security → Microphone.")
+            problems.show("Kodo needs the microphone to align your speakers. Allow it in System Settings → Privacy & Security → Microphone.")
             return
         }
         guard let microphone = AudioDevice.calibrationMicrophone() else {
-            problems.show("There is no microphone to fine-tune with.")
+            problems.show("There is no microphone to align with.")
             return
         }
         guard let engine = engines.syncEngine else {
@@ -168,7 +149,7 @@ final class Alignment {
     private func calibrationProblem(_ outcome: CalibrationOutcome, outputs: [AudioDevice]) -> String? {
         let names = { (uids: [String]) in outputs.filter { uids.contains($0.uid) }.map(\.name).formatted(.list(type: .and)) }
         if !outcome.unsteady.isEmpty {
-            return "\(names(outcome.unsteady)) gave a different answer each time, so it stays roughly in step for now. Move it or the Mac a little closer and fine-tune again."
+            return "\(names(outcome.unsteady)) gave a different answer each time, so it stays roughly in step for now. Move it or the Mac a little closer and align again."
         }
         if !outcome.unheard.isEmpty {
             return "Couldn't hear \(names(outcome.unheard)). Turn it up or move it closer, then try again."

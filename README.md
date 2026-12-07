@@ -47,11 +47,10 @@ each with its own volumes and tuning, and switch between them from the menu bar
 icon's right-click menu.
 When a group's speaker turns back on, it rejoins by itself.
 
-**Fine-tune for a perfect match.** Speakers line up on their own. For an exact
-match, press Fine-tune: Kodo plays a short chirp through each speaker, listens
-with your Mac's microphone, and corrects the difference. Turn on Keep in Sync
-and Kodo checks again now and then by listening to the music itself, no chirps
-needed.
+**Align for a perfect match.** Speakers line up on their own. For an exact
+match, press Align: Kodo plays a short chirp through each speaker, listens
+with your Mac's microphone, and corrects the difference. From then on it checks
+again now and then by listening to the music itself, no chirps needed.
 
 **A volume for every app.** Every app playing sound gets its own slider, and
 the speaker inside it mutes that app. Boost a quiet one up to 200%, or scroll
@@ -109,13 +108,13 @@ Kodo needs macOS 26 or later.
    mute it.
 3. To play through several speakers, turn on **Speaker Sync** and click each
    speaker you want in the group.
-4. Optionally, press **Fine-tune** with your Mac where you usually listen.
+4. Optionally, press **Align** with your Mac where you usually listen.
 
 ## Questions
 
-**Do I have to fine-tune?**
+**Do I have to align?**
 No. Speakers in Sync line up on their own from what each one reports about
-itself. Fine-tuning measures them for an exact match, which matters most with
+itself. Aligning measures them for an exact match, which matters most with
 cheaper Bluetooth speakers or a speaker on the other side of the room.
 
 **Why does Kodo need to record system audio?**
@@ -124,8 +123,8 @@ volume and the right moment on each speaker. Nothing is saved or sent
 anywhere; everything stays on your Mac.
 
 **Why the microphone?**
-To hear your speakers: during Fine-tune, and for a few seconds every ten
-minutes while music plays if you turn on Keep in Sync. Kodo doesn't use the
+To hear your speakers: while you align them, and after that for a few seconds
+every ten minutes while they play music. Kodo doesn't use the
 microphone at any other time, and never keeps what it hears.
 
 **Does it add delay?**
