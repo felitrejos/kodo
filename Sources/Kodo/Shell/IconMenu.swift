@@ -1,6 +1,7 @@
 import AppKit
 
-/// The menu a right-click on the icon shows: the speaker groups, Sync, Settings and Quit.
+/// The menu a right-click on the icon shows: the speaker groups, Sync, adding Kodo to the
+/// Sound menu, Settings and Quit.
 /// It's built again each time it opens, so it always matches the model.
 @MainActor
 final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
@@ -23,6 +24,9 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(groups)
         menu.addItem(item(model.rooms.isSyncEnabled ? "Turn Sync Off" : "Turn Sync On", #selector(toggleSync)))
         menu.addItem(.separator())
+        if let title = soundMenuTitle {
+            menu.addItem(item(title, #selector(installSoundMenu)))
+        }
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
         menu.addItem(NSMenuItem(title: "Quit Kodo", action: #selector(NSApplication.terminate), keyEquivalent: "q"))
     }
@@ -42,9 +46,23 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         return menu
     }
 
-    /// The last group can't be deleted.
+    /// Offered whenever Kodo isn't in the Sound menu or its driver is out of date, whatever
+    /// the answer at launch was.
+    private var soundMenuTitle: String? {
+        switch model.soundMenu.status {
+        case .notInstalled: "Add Kodo to Sound Menu…"
+        case .outdated: "Update Kodo in Sound Menu…"
+        case .installed, .unavailable: nil
+        }
+    }
+
+    /// The last group can't be deleted, and the Sound menu can't change while it's changing.
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
-        item.action != #selector(deleteGroup) || model.rooms.groups.count > 1
+        switch item.action {
+        case #selector(deleteGroup): model.rooms.groups.count > 1
+        case #selector(installSoundMenu): !model.soundMenu.isInstalling
+        default: true
+        }
     }
 
     private func item(_ title: String, _ action: Selector, key: String = "") -> NSMenuItem {
@@ -92,6 +110,10 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     @objc private func toggleSync() {
         model.rooms.setSyncOn(!model.rooms.isSyncEnabled)
+    }
+
+    @objc private func installSoundMenu() {
+        model.soundMenu.install()
     }
 
     @objc private func openSettings() {

@@ -78,7 +78,7 @@ One focus, so the icon earns its place every day:
 | Four ways to turn Sync on (switch, Control Center, picking Kodo in the Sound menu, the offer card) | One idea of "on": a room is playing. Keep the panel and the Control Center control. The Sound menu keeps the driver: picking Kodo there plays the room. |
 | Fine-tune, plus Keep in Sync in the ⋯ menu, plus ±2 ms Nudge in the details popover | One "Align" action. Keep in Sync becomes how it works, not a hidden switch. Drop Nudge (the trims it stores have no reset). Done in step 7: the Align row and its sync check have no switch, and saved trims carry over as automatic corrections. |
 | Sample-rate picker in the details popover | Removed in step 1 (21b5959). The popover shows the rate read-only. |
-| One-time "Add Kodo to the Sound menu" card | Move to the first launch and the right-click menu. |
+| One-time "Add Kodo to the Sound menu" card | Move to the first launch and the right-click menu. Done in step 7: an alert at launch until answered, and a right-click item while Kodo isn't in the Sound menu. |
 | Hover-only ⓘ and route buttons (invisible but still clickable) | Remove. Details and routing move to the row's right-click menu. |
 | Boost and Reset only in the right-click menu | Boost becomes the slider going past 100%, with a notch at 100%. Drop Reset. Done in step 7: 100% sits at three quarters of the slider, and drags snap to it. |
 | Hide in three places | Hide only from the row's right-click menu, and Show Hidden only from Settings. Done in step 7. |
@@ -139,7 +139,6 @@ Every place the old drum appears, all replaced by the sliced barrel:
 - `Sources/Kodo/Views/MenuBarIcon.swift`: the menu bar glyph drawn in code, in three styles (filled, outlined, muted). It becomes the custom symbol set.
 - `Resources/AppIcon.icns`: the app icon, which `scripts/build-app.sh` also copies onto the Sound-menu driver. It becomes the Icon Composer icon.
 - `Controls/Assets.xcassets/taiko.symbolset`: the Control Center Speaker Sync glyph.
-- `Sources/Kodo/Views/SoundMenuOffer.swift`: reuses the menu bar drum.
 - `README.md`: `assets/logo.png` at the top, and the "little taiko drum" wording.
 
 ## Engineering plan

@@ -27,15 +27,23 @@ struct SoundMenuDriverTests {
         #expect(model.problems.current == "Couldn't set up Kodo's output.")
     }
 
-    @Test func withSyncOnKodoOffersToJoinTheSoundMenuOnce() {
-        let model = PreviewData.model(kodoOutputStatus: .notInstalled)
+    @Test func aFailedChangeIsReportedOutsideThePanel() async {
+        let model = model()
+        var reported: [String] = []
+        model.soundMenu.failed = { reported.append($0) }
+        model.soundMenu.run { throw KodoOutputError.failed }
+        await finish(model)
+        #expect(reported == ["Couldn't set up Kodo's output."])
+    }
+
+    @Test func kodoOffersToJoinTheSoundMenuUntilAnsweredEvenWithSyncOff() {
+        let model = PreviewData.model(isSyncOn: false, kodoOutputStatus: .notInstalled)
         #expect(model.soundMenu.offer == .add)
-        model.soundMenu.decline()
+        model.soundMenu.dismissOffer()
         #expect(model.soundMenu.offer == nil)
     }
 
-    @Test func nothingIsOfferedWithSyncOffOrKodoInstalled() {
-        #expect(PreviewData.model(isSyncOn: false, kodoOutputStatus: .notInstalled).soundMenu.offer == nil)
+    @Test func nothingIsOfferedOnceKodoIsInstalled() {
         #expect(PreviewData.model(kodoOutputStatus: .installed).soundMenu.offer == nil)
     }
 }

@@ -24,11 +24,6 @@ struct MenuContent: View {
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
             heading
-            if let offer = model.soundMenu.offer {
-                SoundMenuOffer(model: model, offer: offer)
-                    .padding(.horizontal, Design.headingInset)
-                    .padding(.bottom, 10)
-            }
             if let problem = model.problems.current {
                 ProblemLabel(problem: problem)
                     .font(.subheadline)
@@ -175,10 +170,6 @@ private struct KeyChoice {
 
 #Preview("Sync on") {
     PanelView(height: Design.maxPanelHeight) { MenuContent(model: PreviewData.model()) }
-}
-
-#Preview("Sound menu offer") {
-    PanelView(height: Design.maxPanelHeight) { MenuContent(model: PreviewData.model(kodoOutputStatus: .notInstalled)) }
 }
 
 #Preview("Sync off") {

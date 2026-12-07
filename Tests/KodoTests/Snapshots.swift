@@ -13,7 +13,6 @@ struct Snapshots {
             let suffix = scheme == .light ? "light" : "dark"
             try await shot("sync-on-\(suffix)", PreviewData.model(), scheme)
             try await shot("sync-off-\(suffix)", PreviewData.model(isSyncOn: false), scheme)
-            try await shot("offer-\(suffix)", PreviewData.model(kodoOutputStatus: .notInstalled), scheme)
             try await shot("no-apps-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: PreviewData.settings, isSyncOn: true, defaultOutputID: PreviewData.klipsch.id, kodoOutputStatus: .unavailable), scheme)
             try await shot("increase-contrast-\(suffix)", PreviewData.model(), scheme) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
             try await shot("highlight-\(suffix)", PreviewData.model(), scheme, downs: 1)
@@ -21,6 +20,21 @@ struct Snapshots {
         }
         try await shot("reduce-transparency", PreviewData.model(), .light, opaque: true) { AnyView($0.environment(\._accessibilityReduceTransparency, true)) }
         try await shot("reduce-motion", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceMotion, true)) }
+    }
+
+    @Test func settings() async throws {
+        for scheme in [ColorScheme.light, .dark] {
+            let host = NSHostingView(rootView: SettingsView(model: PreviewData.model(kodoOutputStatus: .notInstalled, hiddenApps: ["Zoom"])))
+            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
+            window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1)
+            window.contentView = host
+            window.setContentSize(host.fittingSize)
+            window.orderFrontRegardless()
+            try await Task.sleep(for: .milliseconds(900))
+            try capture(window, as: "settings-\(scheme == .light ? "light" : "dark")")
+            window.orderOut(nil)
+        }
     }
 
     private func shot(_ name: String, _ model: KodoModel, _ scheme: ColorScheme, opaque: Bool = false, downs: Int = 0, environment: (AnyView) -> AnyView = { $0 }) async throws {
@@ -45,10 +59,14 @@ struct Snapshots {
             try window.press(.down)
         }
         try await Task.sleep(for: .milliseconds(300))
+        try capture(window, as: name)
+        window.orderOut(nil)
+    }
+
+    private func capture(_ window: NSWindow, as name: String) throws {
         let folder = try #require(ProcessInfo.processInfo.environment["SNAPSHOTS"])
         let capture = try Process.run(URL(filePath: "/usr/sbin/screencapture"), arguments: ["-o", "-x", "-l", "\(window.windowNumber)", "\(folder)/\(name).png"])
         capture.waitUntilExit()
         #expect(capture.terminationStatus == 0, "screencapture needs Screen Recording for the test runner")
-        window.orderOut(nil)
     }
 }

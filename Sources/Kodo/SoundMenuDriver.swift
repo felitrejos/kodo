@@ -12,6 +12,8 @@ final class SoundMenuDriver {
 
     private(set) var status: KodoOutput.Status
     private(set) var isInstalling = false
+    /// Told when adding, updating or removing fails, with what went wrong.
+    @ObservationIgnored var failed: (String) -> Void = { _ in }
 
     private let store: SettingsStore
     private let rooms: Rooms
@@ -26,8 +28,8 @@ final class SoundMenuDriver {
         self.status = status
     }
 
-    /// Whether Kodo was just added to the Sound list, which is a wish to play through it.
-    /// Answers once.
+    /// Whether Kodo was just added to the Sound list with Sync on, which is a wish to play
+    /// through it. Answers once.
     static func takeSelectsAtLaunch() -> Bool {
         guard UserDefaults.standard.bool(forKey: selectsAtLaunchKey) else {
             return false
@@ -36,12 +38,12 @@ final class SoundMenuDriver {
         return true
     }
 
-    /// What to offer about the Sound list, once each: adding Kodo the first time you use
-    /// Speaker Sync, and updating it when this copy of Kodo carries a newer driver.
+    /// What to ask about the Sound list at launch, until you answer: adding Kodo, and updating
+    /// it when this copy of Kodo carries a newer driver.
     var offer: Offer? {
         switch status {
         case .notInstalled:
-            rooms.isSyncEnabled && !store.settings.declinedSoundMenu ? .add : nil
+            store.settings.declinedSoundMenu ? nil : .add
         case .outdated:
             store.settings.skippedDriverVersion != KodoOutput.bundledVersion ? .update : nil
         case .installed, .unavailable:
@@ -49,7 +51,8 @@ final class SoundMenuDriver {
         }
     }
 
-    func decline() {
+    /// Stops asking about the current offer at launch, whatever the answer was.
+    func dismissOffer() {
         switch offer {
         case .add:
             store.settings.declinedSoundMenu = true
@@ -60,10 +63,13 @@ final class SoundMenuDriver {
         }
     }
 
+    /// Adds or updates Kodo's driver, then restarts Kodo. After the restart Kodo plays through
+    /// it only if Sync was already on, so it never switches the Mac to a room with no speakers.
     func install() {
+        let selectsKodoOutput = rooms.isSyncEnabled
         run {
             try await KodoOutput.install()
-            UserDefaults.standard.set(true, forKey: Self.selectsAtLaunchKey)
+            UserDefaults.standard.set(selectsKodoOutput, forKey: Self.selectsAtLaunchKey)
         }
     }
 
@@ -91,6 +97,7 @@ final class SoundMenuDriver {
             } catch is CancellationError {
             } catch {
                 problems.show(error.localizedDescription)
+                failed(error.localizedDescription)
             }
         }
     }

@@ -51,6 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menuBar = MenuBarController(model: model)
+        model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
+        SoundMenuPrompt.askIfNeeded(model.soundMenu)
     }
 
     /// The Speaker Sync control in Control Center switches Sync with a `kodo://` link.
