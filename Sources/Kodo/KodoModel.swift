@@ -82,16 +82,7 @@ final class KodoModel {
     /// apps less often, since there's nothing to show.
     private(set) var isMenuOpen = false
     var showsHiddenApps = false
-    private(set) var settings = KodoSettings.load() {
-        didSet {
-            guard !isPreview else {
-                return
-            }
-            scheduleSave()
-            applyMix()
-            publishControlState()
-        }
-    }
+    let store: SettingsStore
 
     /// When each app last played, so pausing a song doesn't make its row vanish at once.
     /// Not observed: it ticks every second while anything plays. `listedApps` is what the
@@ -147,7 +138,6 @@ final class KodoModel {
     @ObservationIgnored private let isPreview: Bool
     @ObservationIgnored private var terminationObserver: NSObjectProtocol?
     @ObservationIgnored private var publishedControlState: SyncControlState?
-    @ObservationIgnored private var saveTask: Task<Void, Never>?
     /// Recent dropouts per speaker UID: a gap in the engine's timeline, a speaker restarting
     /// its stream mid-song, or a speaker falling out of the group.
     @ObservationIgnored private var dropoutLog = DropoutLog<String>()
@@ -158,27 +148,28 @@ final class KodoModel {
 
     init() {
         isPreview = false
+        store = SettingsStore(defaults: .standard)
         outputs = AudioDevice.all().filter(\.isOutput)
         kodoOutput = KodoOutput.device()
         kodoOutputStatus = KodoOutput.status
         // Fine-tunes from before results had to agree may hold runs that disagreed wildly;
         // the approximate alignment is safer than those.
-        for index in settings.groups.indices {
-            settings.groups[index].measurements = settings.groups[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
+        for index in store.settings.groups.indices {
+            store.settings.groups[index].measurements = store.settings.groups[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
         }
         // An app left at full volume needs nothing from Kodo; don't capture it at launch.
-        settings.appVolumes = settings.appVolumes.filter { id, volume in
-            !Self.isFullVolume(volume) || settings.mutedApps.contains(id) || settings.appRoutes[id] != nil
+        store.settings.appVolumes = store.settings.appVolumes.filter { id, volume in
+            !Self.isFullVolume(volume) || store.settings.mutedApps.contains(id) || store.settings.appRoutes[id] != nil
         }
         // Just added to the Sound list: that's a wish to play through it.
         if UserDefaults.standard.bool(forKey: Self.selectsKodoOutputKey) {
             UserDefaults.standard.removeObject(forKey: Self.selectsKodoOutputKey)
-            settings.syncEnabled = settings.syncEnabled || kodoOutput != nil
+            store.settings.syncEnabled = store.settings.syncEnabled || kodoOutput != nil
         }
         // Sync was on when Kodo last quit, and quitting handed the Mac back to a speaker.
-        if settings.syncEnabled, let kodoOutput, AudioDevice.defaultOutputID != kodoOutput.id {
+        if store.settings.syncEnabled, let kodoOutput, AudioDevice.defaultOutputID != kodoOutput.id {
             if let current = outputs.first(where: { $0.id == AudioDevice.defaultOutputID }) {
-                settings.lastOutputUID = current.uid
+                store.settings.lastOutputUID = current.uid
             }
             try? kodoOutput.makeDefaultOutput()
         }
@@ -190,7 +181,7 @@ final class KodoModel {
                 self?.leaveKodoOutput()
                 // Nothing plays once Kodo quits; Sync picks up again at the next launch.
                 self?.publishControlState(isOn: false)
-                self?.saveNow()
+                self?.store.saveNow()
             }
         }
         watchApps()
@@ -208,7 +199,7 @@ final class KodoModel {
         self.apps = apps
         var settings = settings
         settings.syncEnabled = isSyncOn
-        self.settings = settings
+        store = SettingsStore(preview: settings)
         self.defaultOutputID = defaultOutputID
         hardwareVolumes = Dictionary(uniqueKeysWithValues: previewOutputs.map { ($0.id, Float(0.6)) })
         hardwareMutes = Dictionary(uniqueKeysWithValues: previewOutputs.map { ($0.id, false) })
@@ -219,23 +210,23 @@ final class KodoModel {
     // MARK: - State for the menu
 
     var group: SpeakerGroup {
-        settings.activeGroup
+        store.settings.activeGroup
     }
 
     var groups: [SpeakerGroup] {
-        settings.groups
+        store.settings.groups
     }
 
     /// On while you want it and the group has a speaker connected, or no speakers yet, so you
     /// can pick them. When a group's speakers all leave it pauses, and it picks up again as
     /// soon as one reconnects.
     var isSyncOn: Bool {
-        settings.syncEnabled && (!activeOutputs.isEmpty || group.outputs.isEmpty)
+        store.settings.syncEnabled && (!activeOutputs.isEmpty || group.outputs.isEmpty)
     }
 
     /// Sync is wanted but every speaker in the group is away.
     var isSyncPaused: Bool {
-        settings.syncEnabled && !isSyncOn
+        store.settings.syncEnabled && !isSyncOn
     }
 
     /// Sync with speakers to play through, which is when the engine plays the group.
@@ -330,7 +321,7 @@ final class KodoModel {
     }
 
     func isHidden(_ output: AudioDevice) -> Bool {
-        settings.hiddenOutputs.contains(output.uid)
+        store.settings.hiddenOutputs.contains(output.uid)
     }
 
     func measurement(for output: AudioDevice) -> Measurement? {
@@ -367,15 +358,15 @@ final class KodoModel {
 
     /// The app's gain: 0 to 1, or up to 2 when boosted.
     func volume(for app: AudioApp) -> Float {
-        settings.appVolumes[app.id] ?? 1
+        store.settings.appVolumes[app.id] ?? 1
     }
 
     func isMuted(_ app: AudioApp) -> Bool {
-        settings.mutedApps.contains(app.id)
+        store.settings.mutedApps.contains(app.id)
     }
 
     func isHidden(_ app: AudioApp) -> Bool {
-        settings.hiddenApps.contains(app.id)
+        store.settings.hiddenApps.contains(app.id)
     }
 
     var hiddenAppCount: Int {
@@ -383,12 +374,12 @@ final class KodoModel {
     }
 
     func isBoosted(_ app: AudioApp) -> Bool {
-        settings.boostedApps.contains(app.id)
+        store.settings.boostedApps.contains(app.id)
     }
 
     /// The speaker an app was sent to, if it's connected.
     func route(for app: AudioApp) -> AudioDevice? {
-        guard let uid = settings.appRoutes[app.id] else {
+        guard let uid = store.settings.appRoutes[app.id] else {
             return nil
         }
         return routableOutputs.first { $0.uid == uid }
@@ -397,21 +388,22 @@ final class KodoModel {
     // MARK: - Group actions
 
     func selectGroup(_ id: SpeakerGroup.ID) {
-        guard settings.groups.contains(where: { $0.id == id }) else {
+        guard store.settings.groups.contains(where: { $0.id == id }) else {
             return
         }
         problem = nil
-        settings.activeGroupID = id
+        store.settings.activeGroupID = id
         reconcileEngines()
         rememberBalance()
+        publishControlState()
     }
 
     /// Starts an empty group and switches to it, so you can pick its speakers right away.
     func addGroup() {
-        let taken = Set(settings.groups.map(\.name))
+        let taken = Set(store.settings.groups.map(\.name))
         let name = (2...).lazy.map { "Group \($0)" }.first { !taken.contains($0) } ?? "New Group"
         let group = SpeakerGroup(name: name)
-        settings.groups.append(group)
+        store.settings.groups.append(group)
         selectGroup(group.id)
     }
 
@@ -420,27 +412,28 @@ final class KodoModel {
         guard !trimmed.isEmpty else {
             return
         }
-        settings.activeGroup.name = trimmed
+        store.settings.activeGroup.name = trimmed
+        publishControlState()
     }
 
     func deleteGroup() {
-        guard settings.groups.count > 1 else {
+        guard store.settings.groups.count > 1 else {
             return
         }
-        let deleted = settings.activeGroupID
-        settings.groups.removeAll { $0.id == deleted }
-        selectGroup(settings.groups[0].id)
+        let deleted = store.settings.activeGroupID
+        store.settings.groups.removeAll { $0.id == deleted }
+        selectGroup(store.settings.groups[0].id)
     }
 
     // MARK: - Speaker actions
 
     func setSyncOn(_ on: Bool) {
         problem = nil
-        settings.syncEnabled = on
+        store.settings.syncEnabled = on
         // With Kodo in the Sound list, Sync on means the Mac plays to Kodo.
         if on, let kodoOutput {
             if let current = outputs.first(where: { $0.id == defaultOutputID }) {
-                settings.lastOutputUID = current.uid
+                store.settings.lastOutputUID = current.uid
             }
             makeDefault(kodoOutput)
         } else if !on {
@@ -448,6 +441,7 @@ final class KodoModel {
         }
         reconcileEngines()
         rememberBalance()
+        publishControlState()
     }
 
     // MARK: - Kodo in the Sound list
@@ -461,9 +455,9 @@ final class KodoModel {
     var soundMenuOffer: SoundMenuOffer? {
         switch kodoOutputStatus {
         case .notInstalled:
-            settings.syncEnabled && !settings.declinedSoundMenu ? .add : nil
+            store.settings.syncEnabled && !store.settings.declinedSoundMenu ? .add : nil
         case .outdated:
-            settings.skippedDriverVersion != KodoOutput.bundledVersion ? .update : nil
+            store.settings.skippedDriverVersion != KodoOutput.bundledVersion ? .update : nil
         case .installed, .unavailable:
             nil
         }
@@ -472,9 +466,9 @@ final class KodoModel {
     func declineSoundMenuOffer() {
         switch soundMenuOffer {
         case .add:
-            settings.declinedSoundMenu = true
+            store.settings.declinedSoundMenu = true
         case .update:
-            settings.skippedDriverVersion = KodoOutput.bundledVersion
+            store.settings.skippedDriverVersion = KodoOutput.bundledVersion
         case nil:
             break
         }
@@ -492,7 +486,7 @@ final class KodoModel {
 
     func removeKodoOutput() {
         // You took it out on purpose, so don't offer it again; More can still add it.
-        settings.declinedSoundMenu = true
+        store.settings.declinedSoundMenu = true
         leaveKodoOutput()
         runKodoOutputChange(KodoOutput.uninstall)
     }
@@ -524,7 +518,7 @@ final class KodoModel {
         guard let kodoOutput, AudioDevice.defaultOutputID == kodoOutput.id else {
             return
         }
-        let target = outputs.first { $0.uid == settings.lastOutputUID }
+        let target = outputs.first { $0.uid == store.settings.lastOutputUID }
             ?? leadSpeaker
             ?? outputs.first { $0.transport == .builtIn }
             ?? outputs.first
@@ -543,34 +537,12 @@ final class KodoModel {
         }
     }
 
-    /// Writes the settings once they've been still for a moment. A slider drag changes them
-    /// on every step, and encoding and writing all of them each time added up.
-    private func scheduleSave() {
-        guard !isPreview else {
-            return
-        }
-        saveTask?.cancel()
-        saveTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled else {
-                return
-            }
-            self?.saveNow()
-        }
-    }
-
-    private func saveNow() {
-        saveTask?.cancel()
-        saveTask = nil
-        settings.save()
-    }
-
     /// Tells the Speaker Sync control in Control Center whether Sync is on, and for which group.
     private func publishControlState(isOn: Bool? = nil) {
         guard !isPreview else {
             return
         }
-        let state = SyncControlState(isOn: isOn ?? settings.syncEnabled, groupName: group.name)
+        let state = SyncControlState(isOn: isOn ?? store.settings.syncEnabled, groupName: group.name)
         guard state != publishedControlState else {
             return
         }
@@ -595,22 +567,23 @@ final class KodoModel {
             return
         }
         if defaultOutputID == kodoOutput.id {
-            if !settings.syncEnabled {
+            if !store.settings.syncEnabled {
                 problem = nil
-                settings.syncEnabled = true
+                store.settings.syncEnabled = true
             }
         } else if let output = outputs.first(where: { $0.id == defaultOutputID }) {
-            settings.lastOutputUID = output.uid
-            settings.syncEnabled = false
+            store.settings.lastOutputUID = output.uid
+            store.settings.syncEnabled = false
         }
+        publishControlState()
     }
 
     /// With Sync on, adds or removes the speaker from the group. With it off, plays through it.
     func choose(_ output: AudioDevice) {
         problem = nil
         if isSyncOn {
-            if settings.activeGroup.outputs.remove(output.uid) == nil {
-                settings.activeGroup.outputs.insert(output.uid)
+            if store.settings.activeGroup.outputs.remove(output.uid) == nil {
+                store.settings.activeGroup.outputs.insert(output.uid)
             }
             reconcileEngines()
             rememberBalance()
@@ -629,8 +602,9 @@ final class KodoModel {
 
     func setVolume(_ volume: Float, for output: AudioDevice) {
         guard hardwareVolumes[output.id] != nil else {
-            settings.activeGroup.volumes[output.uid] = volume
-            settings.activeGroup.mutedOutputs.remove(output.uid)
+            store.settings.activeGroup.volumes[output.uid] = volume
+            store.settings.activeGroup.mutedOutputs.remove(output.uid)
+            applyMix()
             return
         }
         // Reaching for the slider means you want to hear it.
@@ -649,9 +623,10 @@ final class KodoModel {
 
     func toggleMute(_ output: AudioDevice) {
         guard let muted = hardwareMutes[output.id] else {
-            if settings.activeGroup.mutedOutputs.remove(output.uid) == nil {
-                settings.activeGroup.mutedOutputs.insert(output.uid)
+            if store.settings.activeGroup.mutedOutputs.remove(output.uid) == nil {
+                store.settings.activeGroup.mutedOutputs.insert(output.uid)
             }
+            applyMix()
             return
         }
         setHardwareMute(!muted, for: output)
@@ -801,14 +776,15 @@ final class KodoModel {
 
     func nudge(_ output: AudioDevice, by seconds: Double) {
         let trim = (group.trims[output.uid] ?? 0) + seconds
-        settings.activeGroup.trims[output.uid] = abs(trim) < 0.0005 ? nil : trim
+        store.settings.activeGroup.trims[output.uid] = abs(trim) < 0.0005 ? nil : trim
+        applyMix()
     }
 
     func setHidden(_ hidden: Bool, for output: AudioDevice) {
         if hidden {
-            settings.hiddenOutputs.insert(output.uid)
+            store.settings.hiddenOutputs.insert(output.uid)
         } else {
-            settings.hiddenOutputs.remove(output.uid)
+            store.settings.hiddenOutputs.remove(output.uid)
         }
         if hiddenOutputCount == 0 {
             showsHiddenOutputs = false
@@ -823,14 +799,16 @@ final class KodoModel {
     /// engine through `applyMix`, and only an app getting its first tap rebuilds anything.
     func setSliderValue(_ position: Double, for app: AudioApp) {
         let gain = Float(position) * (isBoosted(app) ? 2 : 1)
-        guard gain != settings.appVolumes[app.id] || settings.mutedApps.contains(app.id) else {
+        guard gain != store.settings.appVolumes[app.id] || store.settings.mutedApps.contains(app.id) else {
             return
         }
         let hadTap = isAdjusted(app)
-        settings.appVolumes[app.id] = gain
+        store.settings.appVolumes[app.id] = gain
         // Reaching for the slider means you want to hear it.
-        settings.mutedApps.remove(app.id)
-        if !hadTap {
+        store.settings.mutedApps.remove(app.id)
+        if hadTap {
+            applyMix()
+        } else {
             reconcileEngines()
         }
         scheduleRelease(of: app)
@@ -841,8 +819,8 @@ final class KodoModel {
     }
 
     func toggleMute(_ app: AudioApp) {
-        if settings.mutedApps.remove(app.id) == nil {
-            settings.mutedApps.insert(app.id)
+        if store.settings.mutedApps.remove(app.id) == nil {
+            store.settings.mutedApps.insert(app.id)
         }
         reconcileEngines()
         scheduleRelease(of: app)
@@ -850,11 +828,12 @@ final class KodoModel {
 
     func setBoosted(_ boosted: Bool, for app: AudioApp) {
         if boosted {
-            settings.boostedApps.insert(app.id)
+            store.settings.boostedApps.insert(app.id)
         } else {
-            settings.boostedApps.remove(app.id)
+            store.settings.boostedApps.remove(app.id)
             if volume(for: app) > 1 {
-                settings.appVolumes[app.id] = 1
+                store.settings.appVolumes[app.id] = 1
+                applyMix()
                 scheduleRelease(of: app)
             }
         }
@@ -862,7 +841,7 @@ final class KodoModel {
 
     /// Sends an app to one speaker, or back to wherever Kodo plays with `nil`.
     func setRoute(_ output: AudioDevice?, for app: AudioApp) {
-        settings.appRoutes[app.id] = output?.uid
+        store.settings.appRoutes[app.id] = output?.uid
         reconcileEngines()
         scheduleRelease(of: app)
     }
@@ -870,10 +849,10 @@ final class KodoModel {
     /// Hides an app from the menu and puts it back to normal, so Kodo leaves it alone.
     func setHidden(_ hidden: Bool, for app: AudioApp) {
         if hidden {
-            settings.hiddenApps.insert(app.id)
+            store.settings.hiddenApps.insert(app.id)
             reset(app)
         } else {
-            settings.hiddenApps.remove(app.id)
+            store.settings.hiddenApps.remove(app.id)
         }
         if hiddenAppCount == 0 {
             showsHiddenApps = false
@@ -882,10 +861,10 @@ final class KodoModel {
 
     /// Puts the app back to normal: full volume, unmuted, played wherever Kodo plays.
     func reset(_ app: AudioApp) {
-        settings.appVolumes[app.id] = nil
-        settings.mutedApps.remove(app.id)
-        settings.boostedApps.remove(app.id)
-        settings.appRoutes[app.id] = nil
+        store.settings.appVolumes[app.id] = nil
+        store.settings.mutedApps.remove(app.id)
+        store.settings.boostedApps.remove(app.id)
+        store.settings.appRoutes[app.id] = nil
         reconcileEngines()
     }
 
@@ -907,13 +886,13 @@ final class KodoModel {
                 return
             }
             releaseTasks[app.id] = nil
-            settings.appVolumes[app.id] = nil
+            store.settings.appVolumes[app.id] = nil
             reconcileEngines()
         }
     }
 
     private func needsNothing(_ app: AudioApp) -> Bool {
-        Self.isFullVolume(volume(for: app)) && !isMuted(app) && settings.appRoutes[app.id] == nil
+        Self.isFullVolume(volume(for: app)) && !isMuted(app) && store.settings.appRoutes[app.id] == nil
     }
 
     // MARK: - Calibration
@@ -934,7 +913,7 @@ final class KodoModel {
     func setKeepsInSync(_ on: Bool) {
         problem = nil
         guard on else {
-            settings.keepsInSync = false
+            store.settings.keepsInSync = false
             scheduleSyncChecks()
             return
         }
@@ -943,21 +922,21 @@ final class KodoModel {
                 problem = "Keep in Sync needs the microphone. Allow it in System Settings → Privacy & Security → Microphone."
                 return
             }
-            settings.keepsInSync = true
+            store.settings.keepsInSync = true
             scheduleSyncChecks()
         }
     }
 
     /// Whether a check can run now: a fine-tuned group playing, with music to listen to.
     private var canCheckSync: Bool {
-        settings.keepsInSync && isSyncPlaying && activeOutputs.count > 1 && !needsCalibration
+        store.settings.keepsInSync && isSyncPlaying && activeOutputs.count > 1 && !needsCalibration
             && !isCalibrating && apps.contains(where: \.isPlaying)
             && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     }
 
     private func scheduleSyncChecks() {
         syncCheckTask?.cancel()
-        guard settings.keepsInSync, !isPreview else {
+        guard store.settings.keepsInSync, !isPreview else {
             return
         }
         syncCheckTask = Task { [weak self] in
@@ -987,7 +966,8 @@ final class KodoModel {
                 return
             }
             if case .corrected(let corrections) = result {
-                settings.activeGroup.drifts.merge(corrections) { $0 + $1 }
+                store.settings.activeGroup.drifts.merge(corrections) { $0 + $1 }
+                applyMix()
             }
             lastSyncCheck = (.now, result)
         } catch {
@@ -1069,8 +1049,9 @@ final class KodoModel {
             } catch {
                 slots[destination] = nil
                 if destination == .kodo, setup.capturesEverything {
-                    settings.syncEnabled = false
+                    store.settings.syncEnabled = false
                     leaveKodoOutput()
+                    publishControlState()
                 }
                 problem = error.localizedDescription
             }
@@ -1189,7 +1170,7 @@ final class KodoModel {
     // MARK: - Apps
 
     private func isAdjusted(_ app: AudioApp) -> Bool {
-        settings.appVolumes[app.id] != nil || settings.mutedApps.contains(app.id) || route(for: app) != nil
+        store.settings.appVolumes[app.id] != nil || store.settings.mutedApps.contains(app.id) || route(for: app) != nil
     }
 
     private func adjustedApps() -> [AudioApp] {
@@ -1364,18 +1345,19 @@ final class KodoModel {
             }
             // Measurements under another lead don't mix with these; start over.
             if group.measuredLeadUID != slot.engine.clockDevice.uid {
-                settings.activeGroup.measurements = [:]
+                store.settings.activeGroup.measurements = [:]
             }
-            settings.activeGroup.measurements.merge(outcome.measurements) { $1 }
-            settings.activeGroup.measuredLeadUID = slot.engine.clockDevice.uid
+            store.settings.activeGroup.measurements.merge(outcome.measurements) { $1 }
+            store.settings.activeGroup.measuredLeadUID = slot.engine.clockDevice.uid
             // A speaker without a steady answer goes back to the approximate alignment rather
             // than keeping an old number that may be just as wrong.
             for uid in outcome.unsteady + outcome.unheard {
-                settings.activeGroup.measurements[uid] = nil
+                store.settings.activeGroup.measurements[uid] = nil
             }
             // Fresh measurements start clean; old automatic corrections no longer apply.
-            settings.activeGroup.drifts = [:]
-            settings.activeGroup.calibratedAt = .now
+            store.settings.activeGroup.drifts = [:]
+            store.settings.activeGroup.calibratedAt = .now
+            applyMix()
             problem = calibrationProblem(outcome, outputs: slot.engine.outputs)
         } catch is CancellationError {
             // Stopped or rebuilt on purpose; nothing to report.

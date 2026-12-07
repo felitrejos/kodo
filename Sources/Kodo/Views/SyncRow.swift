@@ -28,7 +28,7 @@ struct SyncRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
-            Toggle("Speaker Sync", isOn: Binding(get: { model.settings.syncEnabled }, set: { model.setSyncOn($0) }))
+            Toggle("Speaker Sync", isOn: Binding(get: { model.store.settings.syncEnabled }, set: { model.setSyncOn($0) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()

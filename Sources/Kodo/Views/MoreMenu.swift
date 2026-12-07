@@ -5,7 +5,7 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu("More", systemImage: "ellipsis") {
-            Toggle("Keep in Sync Automatically", isOn: Binding(get: { model.settings.keepsInSync }, set: { model.setKeepsInSync($0) }))
+            Toggle("Keep in Sync Automatically", isOn: Binding(get: { model.store.settings.keepsInSync }, set: { model.setKeepsInSync($0) }))
                 .help("Every 10 minutes while music plays, listens with the microphone for a few seconds and corrects any drift")
             Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
             soundOutputItem
@@ -28,7 +28,7 @@ struct MoreMenu: View {
         case .installed, .outdated:
             Button("Remove Kodo from Sound Menu…") { model.removeKodoOutput() }
                 .disabled(model.isInstallingKodoOutput)
-        case .notInstalled where model.settings.declinedSoundMenu:
+        case .notInstalled where model.store.settings.declinedSoundMenu:
             Button("Add Kodo to Sound Menu…") { model.installKodoOutput() }
                 .disabled(model.isInstallingKodoOutput)
         case .notInstalled, .unavailable:

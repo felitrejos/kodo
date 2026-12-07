@@ -40,7 +40,7 @@ struct CalibrateRow: View {
         if model.needsCalibration {
             return "Approximate sync"
         }
-        if model.settings.keepsInSync, let check = model.lastSyncCheck {
+        if model.store.settings.keepsInSync, let check = model.lastSyncCheck {
             let when = check.date.formatted(.relative(presentation: .named))
             return check.result == .unclear ? "Couldn't check \(when)" : "Kept in sync \(when)"
         }
