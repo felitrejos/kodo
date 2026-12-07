@@ -48,9 +48,11 @@ struct KodoApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = KodoModel()
     private var menuBar: MenuBarController?
+    private var muteHotKey: MuteHotKey?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         menuBar = MenuBarController(model: model)
+        muteHotKey = MuteHotKey(model: model)
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
         SoundMenuPrompt.askIfNeeded(model.soundMenu)
     }

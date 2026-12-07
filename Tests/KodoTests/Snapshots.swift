@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import Carbon.HIToolbox
 import Testing
 
 /// Pictures of the panel for a person to look at, written to the folder in `SNAPSHOTS`
@@ -27,7 +28,9 @@ struct Snapshots {
 
     @Test func settings() async throws {
         for scheme in [ColorScheme.light, .dark] {
-            let host = NSHostingView(rootView: SettingsView(model: PreviewData.model(kodoOutputStatus: .notInstalled, hiddenApps: ["Zoom"])))
+            let model = PreviewData.model(kodoOutputStatus: .notInstalled, hiddenApps: ["Zoom"])
+            model.setMuteShortcut(Shortcut(event: try keyEvent("m", code: UInt16(kVK_ANSI_M), modifiers: [.control, .option])))
+            let host = NSHostingView(rootView: SettingsView(model: model))
             let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
             window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1)

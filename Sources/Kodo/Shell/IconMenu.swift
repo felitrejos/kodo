@@ -24,7 +24,11 @@ final class IconMenu: NSObject, NSMenuDelegate, NSMenuItemValidation {
         menu.addItem(groups)
         menu.addItem(item(model.rooms.isSyncEnabled ? "Turn Sync Off" : "Turn Sync On", #selector(toggleSync)))
         if model.microphone.input != nil {
-            menu.addItem(item(model.microphone.isMuted ? "Unmute Microphone" : "Mute Microphone", #selector(toggleMicrophone)))
+            let mute = item(model.microphone.isMuted ? "Unmute Microphone" : "Mute Microphone", #selector(toggleMicrophone))
+            if let shortcut = model.muteShortcut {
+                (mute.keyEquivalent, mute.keyEquivalentModifierMask) = shortcut.keyEquivalent
+            }
+            menu.addItem(mute)
         }
         menu.addItem(.separator())
         if let title = soundMenuTitle {

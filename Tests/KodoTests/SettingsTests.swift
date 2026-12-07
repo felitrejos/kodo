@@ -1,4 +1,5 @@
 import Foundation
+import Carbon.HIToolbox
 import Testing
 
 @MainActor
@@ -20,6 +21,17 @@ struct SettingsTests {
         let saved = #"{"selectedOutputs":["klipsch"],"trims":{"klipsch":0.001}}"#
         let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(saved.utf8))
         #expect(settings.activeGroup.drifts == ["klipsch": 0.001])
+    }
+
+    @Test func theMuteShortcutIsKeptBetweenLaunches() throws {
+        let suiteName = "KodoTests.theMuteShortcutIsKeptBetweenLaunches"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let shortcut = try #require(Shortcut(event: try keyEvent("m", code: UInt16(kVK_ANSI_M), modifiers: [.control, .option])))
+        var settings = KodoSettings()
+        settings.muteShortcut = shortcut
+        settings.save(to: defaults)
+        #expect(SettingsStore(defaults: defaults).settings.muteShortcut == shortcut)
     }
 
     @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps() throws {

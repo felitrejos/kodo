@@ -64,6 +64,7 @@ One focus, so the icon earns its place every day:
    - Show which apps are using the mic (`kAudioProcessPropertyIsRunningInput`).
    - The icon shows when the mic is live or muted, which gives it a reason to stay in the menu bar.
    - Covers a top request: stop AirPods from taking over the mic.
+   - Done in step 8's first series: the panel's mic row with its input menu, a mute that follows the Mac to each mic, the apps recording, the icon's badge and a shortcut. A mic with no mute switch of its own, like an iPhone's, can't be muted. Kodo can't tell whether another app already uses a shortcut, because macOS accepts the same one from every app.
 2. **Device priority.** "Prefer AirPods when connected, never use the monitor." A whole set of single-purpose apps exists for this (SoundAnchor, AudioWrangler, MicGuard).
 3. **Scenes.** A saved room, app volumes and routes, plus the mic. Switch by hand, when a device connects, or with a Focus filter. App Intents give Shortcuts support for free.
 4. **Volume for HDMI and DisplayPort outputs.** Software volume for monitors that have none. It works through the taps Kodo already makes.

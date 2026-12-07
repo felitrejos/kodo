@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import Testing
 
 @MainActor
@@ -81,6 +82,14 @@ struct IconMenuTests {
         #expect(iconMenu.validateMenuItem(try mute()))
         model.microphone.choose(PreviewData.iPhone)
         #expect(!iconMenu.validateMenuItem(try mute()))
+    }
+
+    @Test func theMicItemShowsTheMuteShortcut() throws {
+        let model = PreviewData.model()
+        model.setMuteShortcut(Shortcut(event: try keyEvent("m", code: UInt16(kVK_ANSI_M), modifiers: [.control, .option])))
+        let mute = try #require(items(of: IconMenu(model: model)).first { $0.title == "Mute Microphone" })
+        #expect(mute.keyEquivalent == "m")
+        #expect(mute.keyEquivalentModifierMask == [.control, .option])
     }
 
     @Test func aMuteAskedForOnAMicWithNoMuteSwitchCanEnd() throws {

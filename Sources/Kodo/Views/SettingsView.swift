@@ -1,12 +1,14 @@
 import SwiftUI
 
-/// Kodo's Settings window: what it does at login, what you hid, and its entry in the Sound menu.
+/// Kodo's Settings window: what it does at login, the mic's shortcut, what you hid, and its
+/// entry in the Sound menu.
 struct SettingsView: View {
     let model: KodoModel
 
     var body: some View {
         Form {
             Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
+            microphoneSection
             hiddenSection
             soundMenuSection
             if let problem = model.problems.current {
@@ -16,6 +18,21 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .frame(width: 440)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var microphoneSection: some View {
+        Section {
+            LabeledContent("Mute Shortcut") {
+                ShortcutRecorder(
+                    shortcut: Binding(get: { model.muteShortcut }, set: { model.setMuteShortcut($0) }),
+                    isRecording: Binding(get: { model.isRecordingShortcut }, set: { model.isRecordingShortcut = $0 }))
+            }
+        } header: {
+            Text("Microphone")
+        } footer: {
+            Text("Mutes and unmutes the mic from any app.")
+                .foregroundStyle(.secondary)
+        }
     }
 
     @ViewBuilder private var hiddenSection: some View {

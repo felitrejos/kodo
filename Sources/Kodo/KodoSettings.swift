@@ -27,6 +27,8 @@ struct KodoSettings: Codable, Equatable {
     var declinedSoundMenu = false
     /// The driver version you said Not Now to updating to.
     var skippedDriverVersion: String?
+    /// The shortcut that mutes and unmutes the mic from any app, if you set one.
+    var muteShortcut: Shortcut?
 
     private static let key = "settings"
 
@@ -36,7 +38,7 @@ struct KodoSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
-        case appVolumes, mutedApps, appRoutes, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion
+        case appVolumes, mutedApps, appRoutes, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion, muteShortcut
         // From before groups existed, read once to build the first group.
         case selectedOutputs, volumes, mutedOutputs, measurements, trims, calibratedAt
     }
@@ -67,6 +69,7 @@ struct KodoSettings: Codable, Equatable {
         lastOutputUID = try container.decodeIfPresent(String.self, forKey: .lastOutputUID)
         declinedSoundMenu = try container.decodeIfPresent(Bool.self, forKey: .declinedSoundMenu) ?? false
         skippedDriverVersion = try container.decodeIfPresent(String.self, forKey: .skippedDriverVersion)
+        muteShortcut = try container.decodeIfPresent(Shortcut.self, forKey: .muteShortcut)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -82,6 +85,7 @@ struct KodoSettings: Codable, Equatable {
         try container.encodeIfPresent(lastOutputUID, forKey: .lastOutputUID)
         try container.encode(declinedSoundMenu, forKey: .declinedSoundMenu)
         try container.encodeIfPresent(skippedDriverVersion, forKey: .skippedDriverVersion)
+        try container.encodeIfPresent(muteShortcut, forKey: .muteShortcut)
     }
 
     /// The group the menu shows and Sync plays.

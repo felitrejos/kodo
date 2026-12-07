@@ -103,6 +103,17 @@ final class KodoModel {
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 
+    var muteShortcut: Shortcut? {
+        store.settings.muteShortcut
+    }
+
+    func setMuteShortcut(_ shortcut: Shortcut?) {
+        store.settings.muteShortcut = shortcut
+    }
+
+    /// While Settings records a new mute shortcut, the old one lets go of its keys.
+    var isRecordingShortcut = false
+
     func setMenuOpen(_ open: Bool) {
         guard open != isMenuOpen else {
             return
