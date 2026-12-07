@@ -19,6 +19,7 @@ final class KodoModel {
     let soundMenu: SoundMenuDriver
     let microphone: Microphone
     let priority: Priority
+    let scenes: Scenes
 
     /// Whether the menu is showing. While it's open Kodo follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
@@ -36,6 +37,7 @@ final class KodoModel {
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodoOutputStatus)
         microphone = Microphone(devices: devices, problems: problems)
         priority = Priority(store: store, devices: devices, rooms: rooms, soundMenu: soundMenu, microphone: microphone)
+        scenes = Scenes(store: store, rooms: rooms, mixer: mixer, devices: devices, microphone: microphone)
     }
 
     /// Kodo on this Mac's audio, with the settings saved last time.

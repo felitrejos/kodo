@@ -33,6 +33,8 @@ struct KodoSettings: Codable, Equatable {
     /// Your order for speakers and for mics, for the Mac to switch to when devices come and go.
     var outputRanking = DeviceRanking()
     var inputRanking = DeviceRanking()
+    /// Setups you saved to switch back to in one go.
+    var scenes: [SavedScene] = []
 
     private static let key = "settings"
 
@@ -43,7 +45,7 @@ struct KodoSettings: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
         case appVolumes, mutedApps, appRoutes, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion, muteShortcut
-        case outputRanking, inputRanking
+        case outputRanking, inputRanking, scenes
         // From before groups existed, read once to build the first group.
         case selectedOutputs, volumes, mutedOutputs, measurements, trims, calibratedAt
     }
@@ -77,6 +79,7 @@ struct KodoSettings: Codable, Equatable {
         muteShortcut = try container.decodeIfPresent(Shortcut.self, forKey: .muteShortcut)
         outputRanking = try container.decodeIfPresent(DeviceRanking.self, forKey: .outputRanking) ?? DeviceRanking()
         inputRanking = try container.decodeIfPresent(DeviceRanking.self, forKey: .inputRanking) ?? DeviceRanking()
+        scenes = try container.decodeIfPresent([SavedScene].self, forKey: .scenes) ?? []
     }
 
     func encode(to encoder: Encoder) throws {
@@ -95,6 +98,7 @@ struct KodoSettings: Codable, Equatable {
         try container.encodeIfPresent(muteShortcut, forKey: .muteShortcut)
         try container.encode(outputRanking, forKey: .outputRanking)
         try container.encode(inputRanking, forKey: .inputRanking)
+        try container.encode(scenes, forKey: .scenes)
     }
 
     /// The group the menu shows and Sync plays.

@@ -238,6 +238,13 @@ final class Mixer {
         VolumeScale.position(of: volume(for: app))
     }
 
+    /// The volume, mute and speaker of every app listed, for a scene to keep.
+    var visibleMix: [String: AppMix] {
+        Dictionary(uniqueKeysWithValues: visibleApps.map { app in
+            (app.id, AppMix(volume: volume(for: app), muted: isMuted(app), routeUID: store.settings.appRoutes[app.id]))
+        })
+    }
+
     // MARK: - What the engines play
 
     /// Apps Kodo has to capture: turned down or up, muted, or sent to a speaker.
@@ -296,6 +303,23 @@ final class Mixer {
         store.settings.appRoutes[app.id] = output?.uid
         changed(.engines)
         scheduleRelease(of: app)
+    }
+
+    /// Gives each app in `mixes` its volume, mute and speaker, leaving other apps alone, and
+    /// apps you hid since. An app set back to 100%, unmuted and unrouted, is no longer captured.
+    func apply(_ mixes: [String: AppMix]) {
+        var settings = store.settings
+        for (id, mix) in mixes where !settings.hiddenApps.contains(id) {
+            settings.appVolumes[id] = KodoSettings.isFullVolume(mix.volume) ? nil : mix.volume
+            if mix.muted {
+                settings.mutedApps.insert(id)
+            } else {
+                settings.mutedApps.remove(id)
+            }
+            settings.appRoutes[id] = mix.routeUID
+        }
+        store.settings = settings
+        changed(.engines)
     }
 
     /// Hides an app from the menu and puts it back to normal, so Kodo leaves it alone.

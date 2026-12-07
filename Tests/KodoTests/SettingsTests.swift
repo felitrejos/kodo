@@ -55,6 +55,20 @@ struct SettingsTests {
         #expect(!settings.inputRanking.isOn && settings.inputRanking.entries.isEmpty)
     }
 
+    @Test func scenesAreKeptBetweenLaunchesAndAnOlderSaveHasNone() throws {
+        let suiteName = "KodoTests.scenesAreKeptBetweenLaunchesAndAnOlderSaveHasNone"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var settings = KodoSettings()
+        settings.scenes = [SavedScene(
+            name: "Work", groupID: settings.activeGroupID, syncOn: true,
+            apps: ["Zoom": AppMix(volume: 0.5, muted: false, routeUID: "airpods")], inputUID: "mic", micMuted: true)]
+        settings.save(to: defaults)
+        #expect(SettingsStore(defaults: defaults).settings.scenes == settings.scenes)
+        let older = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true}"#.utf8))
+        #expect(older.scenes.isEmpty)
+    }
+
     @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps() throws {
         let suiteName = "KodoTests.aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

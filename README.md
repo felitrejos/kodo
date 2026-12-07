@@ -74,6 +74,13 @@ aren't connected, so they keep their place. Mark one Never Use to keep it out.
 Whatever you pick yourself stays until the next device comes or goes. While
 Speaker Sync is on, Kodo leaves the Mac's output alone.
 
+**Scenes for what you're doing.** Set things up for work, say: the desk
+group, Zoom on your AirPods, music at 30%, the MacBook mic. Then choose Scenes ▸
+Save Current Setup… in the icon's right-click menu. Kodo saves the group and
+whether Sync is on, the volume, mute and speaker of every app in the list, and the mic and its
+mute. Pick the scene from the same menu to go back to it in one go. Apps you open
+later keep their own volume.
+
 **Right in Control Center.** Add Kodo to your Mac's Sound output list and it
 sits next to your other speakers: pick Kodo to play the group, pick anything
 else to go back. Its volume slider turns the whole group up and down. There's

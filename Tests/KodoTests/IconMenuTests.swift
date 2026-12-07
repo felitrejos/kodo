@@ -31,6 +31,26 @@ struct IconMenuTests {
         #expect(!iconMenu.validateMenuItem(try delete()))
     }
 
+    @Test func choosingASceneAppliesIt() throws {
+        let model = PreviewData.model()
+        model.scenes.save(named: "Work")
+        let discord = try #require(model.mixer.apps.first { $0.name == "Discord" })
+        model.mixer.toggleMute(discord)
+        let iconMenu = IconMenu(model: model)
+        choose(try #require(items(of: iconMenu, under: "Scenes").first { $0.title == "Work" }))
+        #expect(model.mixer.isMuted(discord))
+    }
+
+    @Test func scenesCanBeDeletedOnceThereAreAny() throws {
+        let model = PreviewData.model()
+        let iconMenu = IconMenu(model: model)
+        #expect(items(of: iconMenu, under: "Scenes").map(\.title) == ["Save Current Setup…"])
+        model.scenes.save(named: "Work")
+        let delete = try #require(items(of: iconMenu, under: "Scenes").first { $0.title == "Delete" }?.submenu)
+        choose(try #require(delete.items.first { $0.title == "Work" }))
+        #expect(model.scenes.scenes.isEmpty)
+    }
+
     @Test func theSyncItemTurnsSyncOffAndBackOn() throws {
         let model = PreviewData.model(isSyncOn: true)
         let iconMenu = IconMenu(model: model)
