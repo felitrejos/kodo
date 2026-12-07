@@ -57,7 +57,7 @@ One focus, so the icon earns its place every day:
 **Keep, with less on screen:**
 - Per-app volume and routing.
 
-**Add (public APIs):** a software volume for HDMI and DisplayPort monitors that have none, through the taps Kodo already makes.
+**Add (public APIs):** a software volume for HDMI and DisplayPort monitors that have none, through the taps Kodo already makes. Done after step 8: one level per monitor, with a slider and mute whenever it plays, and the volume keys with Sync on.
 
 **Built and dropped in step 8:** a microphone section (input picker, mute hotkey, apps using the mic), device priority, scenes with Shortcuts and Siri, and Control Center controls for mic mute and scenes. Removed at your request: you won't use them.
 

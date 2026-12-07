@@ -297,6 +297,11 @@ final class Devices {
         KodoSettings.isFullVolume(store.settings.kodoVolumes[uid] ?? 1) && !store.settings.kodoMutes.contains(uid)
     }
 
+    /// An output's own volume and mute as Core Audio has them now, or as last set in previews.
+    func readLevel(of output: AudioDevice) -> (volume: Float?, muted: Bool?) {
+        isPreview ? (hardwareVolumes[output.id], hardwareMutes[output.id]) : (output.hardwareVolume, output.hardwareMute)
+    }
+
     /// Takes a reading of an output's level without writing anything back.
     func note(volume: Float?, muted: Bool?, of output: AudioObjectID) {
         if let muted, hardwareMutes[output] != muted {

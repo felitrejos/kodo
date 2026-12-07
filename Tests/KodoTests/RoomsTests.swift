@@ -162,6 +162,20 @@ struct RoomsTests {
         #expect(model.rooms.volume(for: display) == 0.4)
     }
 
+    @Test func theVolumeKeysMoveASpeakerWithoutItsOwnVolumeWithTheRest() throws {
+        let model = PreviewData.model()
+        let display = PreviewData.display
+        model.devices.show(display)
+        model.rooms.choose(display)
+        model.rooms.setVolume(0.5, for: display)
+        model.devices.writeVolume(0.3, to: klipsch)
+        model.rooms.followOutputLevel()
+        #expect(try abs(#require(model.rooms.volume(for: display)) - 0.25) < 0.0001)
+        model.devices.writeMute(true, to: klipsch)
+        model.rooms.followOutputLevel()
+        #expect(model.rooms.isMuted(display))
+    }
+
     /// The preview speakers with the display shown and playing as the Mac's output.
     private func monitorModel(isSyncOn: Bool) -> KodoModel {
         var settings = PreviewData.settings

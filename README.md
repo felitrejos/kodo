@@ -43,7 +43,7 @@ speaker never has its audio stretched to fit. The volume keys turn the whole
 group up and down together, keeping each speaker's balance.
 
 **Groups for every room.** Save sets of speakers, like "Living Room" or "Desk",
-each with its own volumes and tuning, and switch between them from the menu bar
+each with its own tuning, and switch between them from the menu bar
 icon's right-click menu.
 When a group's speaker turns back on, it rejoins by itself.
 
@@ -68,6 +68,10 @@ Center or the menu bar through Edit Controls.
 **Switch outputs in a click.** With Speaker Sync off, the speaker list works
 like Control Center's: click a speaker to play through it, and slide to set its
 volume.
+
+**A volume for your monitor.** Monitors on HDMI or DisplayPort usually have no
+volume of their own, so macOS can't turn them down. Kodo gives them one: a
+slider and mute in the menu, and with Speaker Sync on, the volume keys too.
 
 **Know your devices.** Right-click a speaker and choose Details… to see how
 it's connected, its sample rate and format, and how Kodo keeps it in step. If a

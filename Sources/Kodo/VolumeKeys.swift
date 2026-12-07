@@ -2,7 +2,7 @@ import CoreAudio
 
 /// The volume keys and Control Center change only the Mac's output. While Sync plays, Kodo
 /// carries the same change over to every other speaker in the group, keeping their balance,
-/// so the keys turn the whole group up and down.
+/// so the keys turn the whole group up and down, speakers without a volume of their own too.
 @MainActor
 final class VolumeKeys {
     private let devices: Devices
@@ -38,8 +38,7 @@ final class VolumeKeys {
         guard settleTask == nil, let output = devices.defaultOutput, !devices.isSettling(output.id) else {
             return
         }
-        let volume = output.hardwareVolume
-        let muted = output.hardwareMute
+        let (volume, muted) = devices.readLevel(of: output)
         defer {
             followedVolume = volume
             followedMute = muted
@@ -53,7 +52,7 @@ final class VolumeKeys {
         let others = group.filter { $0.id != output.id }
 
         if let muted, let wasMuted = followedMute, muted != wasMuted {
-            for other in others where devices.hardwareMutes[other.id] != nil {
+            for other in others {
                 setMute(muted, for: other)
             }
         }
@@ -93,7 +92,7 @@ final class VolumeKeys {
                 return
             }
             settleTask = nil
-            if let output = devices.defaultOutput, let settled = output.hardwareVolume {
+            if let output = devices.defaultOutput, let settled = devices.readLevel(of: output).volume {
                 devices.note(volume: settled, muted: nil, of: output.id)
             }
             remember(group: group())
@@ -102,7 +101,7 @@ final class VolumeKeys {
 
     private func levels(of speakers: [AudioDevice]) -> [VolumeBalance.Level] {
         speakers.compactMap { speaker in
-            devices.hardwareVolumes[speaker.id].map { (speaker.id, $0) }
+            devices.volume(of: speaker).map { (speaker.id, $0) }
         }
     }
 }
