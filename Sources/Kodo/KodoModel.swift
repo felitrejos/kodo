@@ -428,7 +428,8 @@ final class KodoModel {
         guard settings.groups.count > 1 else {
             return
         }
-        settings.groups.removeAll { $0.id == settings.activeGroupID }
+        let deleted = settings.activeGroupID
+        settings.groups.removeAll { $0.id == deleted }
         selectGroup(settings.groups[0].id)
     }
 

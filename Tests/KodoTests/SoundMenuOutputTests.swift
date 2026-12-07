@@ -27,6 +27,18 @@ struct SoundMenuOutputTests {
         #expect(model.problem == "Couldn't set up Kodo's output.")
     }
 
+    @Test func turningSyncOnOffersToAddKodoOnce() {
+        let model = PreviewData.model(kodoOutputStatus: .notInstalled)
+        #expect(model.soundMenuOffer == .add)
+        model.declineSoundMenuOffer()
+        #expect(model.soundMenuOffer == nil)
+    }
+
+    @Test func nothingIsOfferedWithSyncOffOrKodoInstalled() {
+        #expect(PreviewData.model(isSyncOn: false, kodoOutputStatus: .notInstalled).soundMenuOffer == nil)
+        #expect(PreviewData.model(kodoOutputStatus: .installed).soundMenuOffer == nil)
+    }
+
     @Test func cancelOnThePasswordPromptIsACancellation() {
         let error = KodoOutput.failure(fromPromptError: "0:76: execution error: User canceled. (-128)\n")
         #expect(error is CancellationError)
