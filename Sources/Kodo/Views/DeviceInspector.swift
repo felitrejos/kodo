@@ -61,7 +61,7 @@ struct DeviceInspector: View {
             }
 
             Divider()
-            Toggle("Hide from Kodo", isOn: Binding(get: { model.isHidden(output) }, set: { model.setHidden($0, for: output) }))
+            Toggle("Hide from Kodo", isOn: Binding(get: { model.devices.isHidden(output) }, set: { model.devices.setHidden($0, for: output) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
         }

@@ -22,7 +22,7 @@ struct DeviceRow: View {
                         .monospacedDigit()
                         .lineLimit(1)
                 }
-                .opacity(model.isHidden(output) ? 0.5 : 1)
+                .opacity(model.devices.isHidden(output) ? 0.5 : 1)
                 Spacer(minLength: 4)
                 Button("Details for \(output.name)", systemImage: "info.circle", action: showInspector)
                     .labelStyle(.iconOnly)
@@ -50,7 +50,7 @@ struct DeviceRow: View {
         .onHover(perform: setHovering)
         .contextMenu {
             Button("Details…", systemImage: "info.circle", action: showInspector)
-            Button(model.isHidden(output) ? "Show in Kodo" : "Hide from Kodo", systemImage: model.isHidden(output) ? "eye" : "eye.slash", action: toggleHidden)
+            Button(model.devices.isHidden(output) ? "Show in Kodo" : "Hide from Kodo", systemImage: model.devices.isHidden(output) ? "eye" : "eye.slash", action: toggleHidden)
         }
         .animation(Design.animation, value: isActive)
     }
@@ -68,7 +68,7 @@ struct DeviceRow: View {
     }
 
     private var detail: String {
-        if model.isHidden(output) {
+        if model.devices.isHidden(output) {
             return "Hidden"
         }
         if isCuttingOut {
@@ -107,7 +107,7 @@ struct DeviceRow: View {
 
     private func toggleHidden() {
         withAnimation(Design.animation) {
-            model.setHidden(!model.isHidden(output), for: output)
+            model.devices.setHidden(!model.devices.isHidden(output), for: output)
         }
     }
 }

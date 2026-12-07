@@ -61,20 +61,20 @@ struct RoomsTests {
 
     @Test func aHiddenSpeakerLeavesTheListAndTheGroup() {
         let model = PreviewData.model()
-        model.setHidden(true, for: klipsch)
+        model.devices.setHidden(true, for: klipsch)
         #expect(model.activeOutputs == [speakers])
-        #expect(!model.listedOutputs.contains(klipsch))
-        #expect(!model.routableOutputs.contains(klipsch))
-        model.showsHiddenOutputs = true
-        #expect(model.listedOutputs.contains(klipsch))
+        #expect(!model.devices.listedOutputs.contains(klipsch))
+        #expect(!model.devices.routableOutputs.contains(klipsch))
+        model.devices.showsHiddenOutputs = true
+        #expect(model.devices.listedOutputs.contains(klipsch))
     }
 
     @Test func showingHiddenSpeakersEndsWhenNoneAreLeft() {
         let model = PreviewData.model()
-        model.showsHiddenOutputs = true
-        model.setHidden(false, for: PreviewData.display)
-        #expect(model.hiddenOutputCount == 0)
-        #expect(!model.showsHiddenOutputs)
+        model.devices.showsHiddenOutputs = true
+        model.devices.setHidden(false, for: PreviewData.display)
+        #expect(model.devices.hiddenOutputCount == 0)
+        #expect(!model.devices.showsHiddenOutputs)
     }
 
     @Test func theLeadIsTheWirelessSpeakerElseTheBuiltInOne() {

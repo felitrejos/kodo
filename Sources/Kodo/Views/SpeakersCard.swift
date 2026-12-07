@@ -7,14 +7,14 @@ struct SpeakersCard: View {
         Card {
             SyncRow(model: model)
             Divider()
-            ForEach(model.listedOutputs) { output in
+            ForEach(model.devices.listedOutputs) { output in
                 DeviceRow(model: model, output: output)
             }
             if model.isSyncOn {
                 Divider()
                 CalibrateRow(model: model)
             }
-            if model.hiddenOutputCount > 0 {
+            if model.devices.hiddenOutputCount > 0 {
                 Button(hiddenTitle, action: toggleHidden)
                     .buttonStyle(.plain)
                     .font(.caption)
@@ -24,12 +24,12 @@ struct SpeakersCard: View {
     }
 
     private var hiddenTitle: String {
-        model.showsHiddenOutputs ? "Hide Hidden Speakers" : "Show \(model.hiddenOutputCount) Hidden"
+        model.devices.showsHiddenOutputs ? "Hide Hidden Speakers" : "Show \(model.devices.hiddenOutputCount) Hidden"
     }
 
     private func toggleHidden() {
         withAnimation(Design.animation) {
-            model.showsHiddenOutputs.toggle()
+            model.devices.showsHiddenOutputs.toggle()
         }
     }
 }

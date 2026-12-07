@@ -58,17 +58,8 @@ final class KodoModel {
         let engine: UnisonEngine
     }
 
-    private(set) var outputs: [AudioDevice] = []
-    private(set) var defaultOutputID: AudioObjectID?
-    /// Kodo's own entry in the Sound output list, while its driver is installed.
-    private(set) var kodoOutput: AudioDevice?
     private(set) var kodoOutputStatus: KodoOutput.Status
     private(set) var isInstallingKodoOutput = false
-    /// Each output's own volume and mute, where it has them, so the sliders follow the volume
-    /// keys and Control Center: read once a second while the menu is open, and kept current
-    /// for the Mac's output by a listener.
-    private(set) var hardwareVolumes: [AudioObjectID: Float] = [:]
-    private(set) var hardwareMutes: [AudioObjectID: Bool] = [:]
     /// Every app with an audio connection, playing or not.
     private(set) var apps: [AudioApp] = []
     private(set) var calibration: CalibrationProgress?
@@ -77,12 +68,13 @@ final class KodoModel {
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     /// When Keep in Sync last listened, and what it found.
     private(set) var lastSyncCheck: (date: Date, result: SyncChecker.Result)?
-    var showsHiddenOutputs = false
     /// Whether the menu is showing. While it's closed nothing animates and Kodo looks in on
     /// apps less often, since there's nothing to show.
     private(set) var isMenuOpen = false
     var showsHiddenApps = false
     let store: SettingsStore
+    let devices: Devices
+    @ObservationIgnored private let volumeKeys: VolumeKeys
 
     /// When each app last played, so pausing a song doesn't make its row vanish at once.
     /// Not observed: it ticks every second while anything plays. `listedApps` is what the
@@ -118,23 +110,6 @@ final class KodoModel {
     /// started.
     @ObservationIgnored private var deviceWatches: [AudioObjectID: (state: DeviceState, block: AudioObjectPropertyListenerBlock)] = [:]
     @ObservationIgnored private var deviceCheckTask: Task<Void, Never>?
-    @ObservationIgnored private var reportedLatencies: [AudioObjectID: Double] = [:]
-    /// Each group speaker's volume as a share of the Mac output's, so the volume keys can move
-    /// the whole group without changing its balance.
-    @ObservationIgnored private var groupBalance: [AudioObjectID: Float] = [:]
-    /// The Mac output's last known volume and mute, to tell the volume keys apart from
-    /// Kodo's own changes.
-    @ObservationIgnored private var followedVolume: Float?
-    @ObservationIgnored private var followedMute: Bool?
-    /// Listens to the Mac output's volume and mute, so the group follows the keys at once.
-    @ObservationIgnored private var outputLevelListener: (device: AudioObjectID, block: AudioObjectPropertyListenerBlock)?
-    /// When Kodo last set each speaker's volume. A Bluetooth speaker reports a fast drag back
-    /// late, as much as 0.6 s behind and in its own steps, so for a while after a write its
-    /// readings are echoes, not news.
-    @ObservationIgnored private var volumeWrites: [AudioObjectID: ContinuousClock.Instant] = [:]
-    private static let volumeSettleTime: Duration = .milliseconds(1500)
-    /// Takes the Mac output's settled level as the new balance once Kodo's writes stop echoing.
-    @ObservationIgnored private var outputLevelSettleTask: Task<Void, Never>?
     @ObservationIgnored private let isPreview: Bool
     @ObservationIgnored private var terminationObserver: NSObjectProtocol?
     @ObservationIgnored private var publishedControlState: SyncControlState?
@@ -149,8 +124,8 @@ final class KodoModel {
     init() {
         isPreview = false
         store = SettingsStore(defaults: .standard)
-        outputs = AudioDevice.all().filter(\.isOutput)
-        kodoOutput = KodoOutput.device()
+        devices = Devices(store: store)
+        volumeKeys = VolumeKeys(devices: devices, isPreview: false)
         kodoOutputStatus = KodoOutput.status
         // Fine-tunes from before results had to agree may hold runs that disagreed wildly;
         // the approximate alignment is safer than those.
@@ -164,18 +139,22 @@ final class KodoModel {
         // Just added to the Sound list: that's a wish to play through it.
         if UserDefaults.standard.bool(forKey: Self.selectsKodoOutputKey) {
             UserDefaults.standard.removeObject(forKey: Self.selectsKodoOutputKey)
-            store.settings.syncEnabled = store.settings.syncEnabled || kodoOutput != nil
+            store.settings.syncEnabled = store.settings.syncEnabled || devices.kodoOutput != nil
         }
         // Sync was on when Kodo last quit, and quitting handed the Mac back to a speaker.
-        if store.settings.syncEnabled, let kodoOutput, AudioDevice.defaultOutputID != kodoOutput.id {
-            if let current = outputs.first(where: { $0.id == AudioDevice.defaultOutputID }) {
+        if store.settings.syncEnabled, let kodoOutput = devices.kodoOutput, AudioDevice.defaultOutputID != kodoOutput.id {
+            if let current = devices.outputs.first(where: { $0.id == AudioDevice.defaultOutputID }) {
                 store.settings.lastOutputUID = current.uid
             }
             try? kodoOutput.makeDefaultOutput()
         }
+        devices.changed = { [weak self] in self?.handle($0) }
+        devices.listen(
+            devicesChanged: { [weak self] in self?.devicesChanged() },
+            outputLevelChanged: { [weak self] in self?.followOutputLevel() })
         refreshDefaultOutput()
         refreshApps()
-        listenForDeviceChanges()
+        listenForProcessChanges()
         terminationObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.leaveKodoOutput()
@@ -195,14 +174,12 @@ final class KodoModel {
     init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodoSettings, isSyncOn: Bool, defaultOutputID: AudioObjectID?, kodoOutputStatus: KodoOutput.Status = .unavailable) {
         isPreview = true
         self.kodoOutputStatus = kodoOutputStatus
-        outputs = previewOutputs
         self.apps = apps
         var settings = settings
         settings.syncEnabled = isSyncOn
         store = SettingsStore(preview: settings)
-        self.defaultOutputID = defaultOutputID
-        hardwareVolumes = Dictionary(uniqueKeysWithValues: previewOutputs.map { ($0.id, Float(0.6)) })
-        hardwareMutes = Dictionary(uniqueKeysWithValues: previewOutputs.map { ($0.id, false) })
+        devices = Devices(preview: previewOutputs, defaultOutputID: defaultOutputID, store: store)
+        volumeKeys = VolumeKeys(devices: devices, isPreview: true)
         lastHeard = Dictionary(uniqueKeysWithValues: apps.map { ($0.id, Date.now) })
         listedApps = Set(apps.map(\.id))
     }
@@ -238,23 +215,9 @@ final class KodoModel {
         calibration != nil
     }
 
-    /// Outputs to list: everything connected, minus the ones you hid.
-    var listedOutputs: [AudioDevice] {
-        outputs.filter { showsHiddenOutputs || !isHidden($0) }
-    }
-
-    /// Outputs an app can be sent to.
-    var routableOutputs: [AudioDevice] {
-        outputs.filter { !isHidden($0) }
-    }
-
-    var hiddenOutputCount: Int {
-        outputs.filter(isHidden).count
-    }
-
     /// The group's speakers that are connected right now, in the order Core Audio lists them.
     var activeOutputs: [AudioDevice] {
-        outputs.filter { group.outputs.contains($0.uid) && !isHidden($0) }
+        devices.outputs.filter { group.outputs.contains($0.uid) && !devices.isHidden($0) }
     }
 
     var needsCalibration: Bool {
@@ -280,7 +243,7 @@ final class KodoModel {
         if isSyncPlaying {
             return activeOutputs.allSatisfy(isMuted) ? .muted : .filled
         }
-        let output = outputs.first { $0.id == defaultOutputID }
+        let output = devices.outputs.first { $0.id == devices.defaultOutputID }
         return output.map(isMuted) == true ? .muted : .outlined
     }
 
@@ -291,7 +254,7 @@ final class KodoModel {
     var leadSpeaker: AudioDevice? {
         let active = activeOutputs
         let wireless = active.filter { $0.transport == .bluetooth || $0.transport == .airPlay }
-        if let slowest = wireless.max(by: { reportedLatency(of: $0) < reportedLatency(of: $1) }) {
+        if let slowest = wireless.max(by: { devices.reportedLatency(of: $0) < devices.reportedLatency(of: $1) }) {
             return slowest
         }
         return active.first { $0.transport == .builtIn } ?? active.first
@@ -302,26 +265,13 @@ final class KodoModel {
         group.measuredLeadUID == leadSpeaker?.uid ? group.measurements : [:]
     }
 
-    private func reportedLatency(of output: AudioDevice) -> Double {
-        if let latency = reportedLatencies[output.id] {
-            return latency
-        }
-        let latency = DeviceDetails(device: output).reportedLatency ?? 0
-        reportedLatencies[output.id] = latency
-        return latency
-    }
-
     /// Whether a speaker is lit: part of the group with Sync on, the Mac's output with it off.
     func isActive(_ output: AudioDevice) -> Bool {
-        isSyncOn ? isSelected(output) : output.id == defaultOutputID
+        isSyncOn ? isSelected(output) : output.id == devices.defaultOutputID
     }
 
     func isSelected(_ output: AudioDevice) -> Bool {
         group.outputs.contains(output.uid)
-    }
-
-    func isHidden(_ output: AudioDevice) -> Bool {
-        store.settings.hiddenOutputs.contains(output.uid)
     }
 
     func measurement(for output: AudioDevice) -> Measurement? {
@@ -340,17 +290,17 @@ final class KodoModel {
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
     /// volume of its own uses Kodo's level, and only in Sync. Nil when the row has no slider.
     func volume(for output: AudioDevice) -> Float? {
-        guard isSyncOn || output.id == defaultOutputID else {
+        guard isSyncOn || output.id == devices.defaultOutputID else {
             return nil
         }
-        if let volume = hardwareVolumes[output.id] {
+        if let volume = devices.hardwareVolumes[output.id] {
             return volume
         }
         return isSyncOn ? group.volumes[output.uid] ?? 1 : nil
     }
 
     func isMuted(_ output: AudioDevice) -> Bool {
-        if let muted = hardwareMutes[output.id] {
+        if let muted = devices.hardwareMutes[output.id] {
             return muted
         }
         return isSyncOn && group.mutedOutputs.contains(output.uid)
@@ -382,7 +332,7 @@ final class KodoModel {
         guard let uid = store.settings.appRoutes[app.id] else {
             return nil
         }
-        return routableOutputs.first { $0.uid == uid }
+        return devices.routableOutputs.first { $0.uid == uid }
     }
 
     // MARK: - Group actions
@@ -431,8 +381,8 @@ final class KodoModel {
         problem = nil
         store.settings.syncEnabled = on
         // With Kodo in the Sound list, Sync on means the Mac plays to Kodo.
-        if on, let kodoOutput {
-            if let current = outputs.first(where: { $0.id == defaultOutputID }) {
+        if on, let kodoOutput = devices.kodoOutput {
+            if let current = devices.outputs.first(where: { $0.id == devices.defaultOutputID }) {
                 store.settings.lastOutputUID = current.uid
             }
             makeDefault(kodoOutput)
@@ -515,13 +465,13 @@ final class KodoModel {
     /// Hands the Mac back to a real speaker if it's playing to Kodo, so it isn't left silent:
     /// the one it played through before, else the group's lead, else the built-in speakers.
     private func leaveKodoOutput() {
-        guard let kodoOutput, AudioDevice.defaultOutputID == kodoOutput.id else {
+        guard let kodoOutput = devices.kodoOutput, AudioDevice.defaultOutputID == kodoOutput.id else {
             return
         }
-        let target = outputs.first { $0.uid == store.settings.lastOutputUID }
+        let target = devices.outputs.first { $0.uid == store.settings.lastOutputUID }
             ?? leadSpeaker
-            ?? outputs.first { $0.transport == .builtIn }
-            ?? outputs.first
+            ?? devices.outputs.first { $0.transport == .builtIn }
+            ?? devices.outputs.first
         if let target {
             makeDefault(target)
         }
@@ -529,9 +479,7 @@ final class KodoModel {
 
     private func makeDefault(_ output: AudioDevice) {
         do {
-            try output.makeDefaultOutput()
-            defaultOutputID = output.id
-            listenToOutputLevel()
+            try devices.makeDefault(output)
         } catch {
             problem = "Couldn't switch to \(output.name)."
         }
@@ -554,7 +502,7 @@ final class KodoModel {
     /// Apps playing to Kodo run at its rate; matching the lead's spares their audio a
     /// conversion on the way to the group.
     private func matchKodoOutputRate() {
-        guard let kodoOutput, let rate = leadSpeaker?.nominalSampleRate, kodoOutput.supports(sampleRate: rate) else {
+        guard let kodoOutput = devices.kodoOutput, let rate = leadSpeaker?.nominalSampleRate, kodoOutput.supports(sampleRate: rate) else {
             return
         }
         try? kodoOutput.setNominalSampleRate(rate)
@@ -563,7 +511,7 @@ final class KodoModel {
     /// Picking Kodo in the Sound list turns Sync on; picking any other output turns it off.
     private func defaultOutputMoved() {
         // Restarting Core Audio for the driver moves the Mac's output by itself.
-        guard !isInstallingKodoOutput, let kodoOutput, let defaultOutputID else {
+        guard !isInstallingKodoOutput, let kodoOutput = devices.kodoOutput, let defaultOutputID = devices.defaultOutputID else {
             return
         }
         if defaultOutputID == kodoOutput.id {
@@ -571,7 +519,7 @@ final class KodoModel {
                 problem = nil
                 store.settings.syncEnabled = true
             }
-        } else if let output = outputs.first(where: { $0.id == defaultOutputID }) {
+        } else if let output = devices.outputs.first(where: { $0.id == defaultOutputID }) {
             store.settings.lastOutputUID = output.uid
             store.settings.syncEnabled = false
         }
@@ -589,207 +537,45 @@ final class KodoModel {
             rememberBalance()
             return
         }
-        guard !isPreview else {
-            defaultOutputID = output.id
-            return
-        }
         do {
-            try output.makeDefaultOutput()
+            try devices.choose(output)
         } catch {
             problem = "Couldn't switch to \(output.name)."
         }
     }
 
     func setVolume(_ volume: Float, for output: AudioDevice) {
-        guard hardwareVolumes[output.id] != nil else {
+        guard devices.hardwareVolumes[output.id] != nil else {
             store.settings.activeGroup.volumes[output.uid] = volume
             store.settings.activeGroup.mutedOutputs.remove(output.uid)
             applyMix()
             return
         }
         // Reaching for the slider means you want to hear it.
-        if hardwareMutes[output.id] == true {
-            setHardwareMute(false, for: output)
-        } else if hardwareVolumes[output.id] == volume {
+        if devices.hardwareMutes[output.id] == true {
+            volumeKeys.setMute(false, for: output)
+        } else if devices.hardwareVolumes[output.id] == volume {
             return
         }
-        writeVolume(volume, to: output)
-        if output.id == defaultOutputID {
-            settleOutputLevel()
-        }
-        // Moving one speaker on purpose sets a new balance for the volume keys to keep.
-        rememberBalance()
+        devices.writeVolume(volume, to: output)
+        volumeKeys.moved(output) { [weak self] in self?.activeOutputs ?? [] }
     }
 
     func toggleMute(_ output: AudioDevice) {
-        guard let muted = hardwareMutes[output.id] else {
+        guard let muted = devices.hardwareMutes[output.id] else {
             if store.settings.activeGroup.mutedOutputs.remove(output.uid) == nil {
                 store.settings.activeGroup.mutedOutputs.insert(output.uid)
             }
             applyMix()
             return
         }
-        setHardwareMute(!muted, for: output)
-    }
-
-    private func setHardwareMute(_ muted: Bool, for output: AudioDevice) {
-        hardwareMutes[output.id] = muted
-        if !isPreview {
-            output.setHardwareMute(muted)
-        }
-        if output.id == defaultOutputID {
-            followedMute = muted
-        }
-    }
-
-    // MARK: - Volume keys
-
-    /// The device the Mac plays to, Kodo's own output included.
-    private var defaultOutput: AudioDevice? {
-        guard let defaultOutputID else {
-            return nil
-        }
-        return kodoOutput?.id == defaultOutputID ? kodoOutput : outputs.first { $0.id == defaultOutputID }
-    }
-
-    /// Notes how loud each group speaker is next to the Mac's output, the balance the volume
-    /// keys keep. Called after anything that changes it on purpose.
-    private func rememberBalance() {
-        guard let defaultOutputID else {
-            return
-        }
-        followedVolume = hardwareVolumes[defaultOutputID]
-        followedMute = hardwareMutes[defaultOutputID]
-        guard let level = followedVolume, level > 0.001 else {
-            return
-        }
-        groupBalance = Dictionary(uniqueKeysWithValues: activeOutputs.compactMap { output in
-            hardwareVolumes[output.id].map { (output.id, $0 / level) }
-        })
-    }
-
-    /// The volume keys and Control Center change only the Mac's output. While Sync plays,
-    /// Kodo carries the same change over to every other speaker in the group, keeping their
-    /// balance, so the keys turn the whole group up and down.
-    private func followOutputLevel() {
-        guard !isPreview, outputLevelSettleTask == nil, let output = defaultOutput, !isSettling(output.id) else {
-            return
-        }
-        let defaultOutputID = output.id
-        let volume = output.hardwareVolume
-        let muted = output.hardwareMute
-        defer {
-            followedVolume = volume
-            followedMute = muted
-        }
-        // The menu bar icon and the output's slider show these, and with the menu closed
-        // this listener is what keeps them current.
-        if let muted, hardwareMutes[defaultOutputID] != muted {
-            hardwareMutes[defaultOutputID] = muted
-        }
-        if let volume, hardwareVolumes[defaultOutputID] != volume {
-            hardwareVolumes[defaultOutputID] = volume
-        }
-        guard isSyncPlaying, let volume, let previous = followedVolume else {
-            return
-        }
-        let others = activeOutputs.filter { $0.id != defaultOutputID }
-
-        if let muted, let wasMuted = followedMute, muted != wasMuted {
-            for other in others where hardwareMutes[other.id] != nil {
-                setHardwareMute(muted, for: other)
-            }
-        }
-        guard abs(volume - previous) > 0.001 else {
-            return
-        }
-        for other in others {
-            guard let current = hardwareVolumes[other.id] else {
-                continue
-            }
-            // A speaker joined since the balance was noted: take its share from right now.
-            let share = groupBalance[other.id] ?? (previous > 0.001 ? current / previous : 1)
-            groupBalance[other.id] = share
-            writeVolume(min(max(share * volume, 0), 1), to: other)
-        }
-        hardwareVolumes[defaultOutputID] = volume
-    }
-
-    private func writeVolume(_ volume: Float, to output: AudioDevice) {
-        hardwareVolumes[output.id] = volume
-        guard !isPreview else {
-            return
-        }
-        output.setHardwareVolume(volume)
-        volumeWrites[output.id] = .now
-    }
-
-    /// Whether a speaker may still be echoing Kodo's last volume change back.
-    private func isSettling(_ id: AudioObjectID) -> Bool {
-        volumeWrites[id].map { ContinuousClock.now - $0 < Self.volumeSettleTime } ?? false
-    }
-
-    /// Ignores the Mac output's volume changes until Kodo's own writes stop echoing back, then
-    /// takes the level the speaker settled on as the new balance, never as a key press.
-    private func settleOutputLevel() {
-        outputLevelSettleTask?.cancel()
-        outputLevelSettleTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.volumeSettleTime)
-            guard !Task.isCancelled, let self else {
-                return
-            }
-            outputLevelSettleTask = nil
-            if let output = defaultOutput, let settled = output.hardwareVolume {
-                hardwareVolumes[output.id] = settled
-            }
-            rememberBalance()
-        }
-    }
-
-    /// Watches the Mac output's own volume and mute, moving the watch when the output changes.
-    private func listenToOutputLevel() {
-        guard !isPreview, outputLevelListener?.device != defaultOutputID else {
-            return
-        }
-        let selectors = [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute]
-        if let previous = outputLevelListener {
-            for selector in selectors {
-                var address = AudioObjectID.address(selector, scope: kAudioObjectPropertyScopeOutput)
-                AudioObjectRemovePropertyListenerBlock(previous.device, &address, .main, previous.block)
-            }
-            outputLevelListener = nil
-        }
-        guard let device = defaultOutputID else {
-            return
-        }
-        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            MainActor.assumeIsolated {
-                self?.followOutputLevel()
-            }
-        }
-        for selector in selectors {
-            var address = AudioObjectID.address(selector, scope: kAudioObjectPropertyScopeOutput)
-            AudioObjectAddPropertyListenerBlock(device, &address, .main, block)
-        }
-        outputLevelListener = (device, block)
+        volumeKeys.setMute(!muted, for: output)
     }
 
     func nudge(_ output: AudioDevice, by seconds: Double) {
         let trim = (group.trims[output.uid] ?? 0) + seconds
         store.settings.activeGroup.trims[output.uid] = abs(trim) < 0.0005 ? nil : trim
         applyMix()
-    }
-
-    func setHidden(_ hidden: Bool, for output: AudioDevice) {
-        if hidden {
-            store.settings.hiddenOutputs.insert(output.uid)
-        } else {
-            store.settings.hiddenOutputs.remove(output.uid)
-        }
-        if hiddenOutputCount == 0 {
-            showsHiddenOutputs = false
-        }
-        reconcileEngines()
     }
 
     // MARK: - App actions
@@ -991,6 +777,14 @@ final class KodoModel {
 
     // MARK: - Engines
 
+    private func handle(_ change: AudioChange) {
+        switch change {
+        case .engines: reconcileEngines()
+        case .mix: applyMix()
+        case .syncState: publishControlState()
+        }
+    }
+
     /// Where an app plays right now. A route to a speaker that's away falls back to Kodo.
     private func destination(for app: AudioApp) -> Destination {
         route(for: app).map { .device(uid: $0.uid) } ?? .kodo
@@ -1011,10 +805,10 @@ final class KodoModel {
                 capturesEverything: true,
                 clockUID: leadSpeaker?.uid,
                 bufferFrames: active.count > 1 && isWireless ? Self.wirelessBufferFrames : nil)
-        } else if !apps(for: .kodo).isEmpty, let defaultOutputID, outputs.contains(where: { $0.id == defaultOutputID }) {
+        } else if !apps(for: .kodo).isEmpty, let defaultOutputID = devices.defaultOutputID, devices.outputs.contains(where: { $0.id == defaultOutputID }) {
             setups[.kodo] = EngineSetup(outputs: [defaultOutputID], capturesEverything: false)
         }
-        for output in routableOutputs where !apps(for: .device(uid: output.uid)).isEmpty {
+        for output in devices.routableOutputs where !apps(for: .device(uid: output.uid)).isEmpty {
             setups[.device(uid: output.uid)] = EngineSetup(outputs: [output.id], capturesEverything: false)
         }
         return setups
@@ -1040,7 +834,7 @@ final class KodoModel {
                 let router = try TapRouter(capturesEverything: setup.capturesEverything)
                 _ = try router.route(apps(for: destination), excluding: processesCaptured(outsideOf: destination))
                 let engine = try UnisonEngine(
-                    outputs: setup.outputs.compactMap { id in outputs.first { $0.id == id } },
+                    outputs: setup.outputs.compactMap { id in devices.outputs.first { $0.id == id } },
                     taps: router.taps,
                     clockUID: setup.clockUID,
                     bufferFrames: setup.bufferFrames)
@@ -1101,7 +895,7 @@ final class KodoModel {
                 return
             }
             let changed = Set(deviceWatches.compactMap { id, watch in
-                outputs.first { $0.id == id }.flatMap { DeviceState($0) == watch.state ? nil : id }
+                devices.outputs.first { $0.id == id }.flatMap { DeviceState($0) == watch.state ? nil : id }
             })
             guard !changed.isEmpty else {
                 return
@@ -1151,7 +945,7 @@ final class KodoModel {
                 // Kodo's own level only for speakers that have no volume of their own; the
                 // others play at full level and their own volume does the rest.
                 var gains: [String: Float] = [:]
-                for output in activeOutputs where hardwareVolumes[output.id] == nil {
+                for output in activeOutputs where devices.hardwareVolumes[output.id] == nil {
                     gains[output.uid] = group.mutedOutputs.contains(output.uid) ? 0 : group.volumes[output.uid] ?? 1
                 }
                 var delays = currentDelays()
@@ -1366,8 +1160,8 @@ final class KodoModel {
         }
     }
 
-    private func calibrationProblem(_ outcome: CalibrationOutcome, outputs: [AudioDevice]) -> String? {
-        let names = { (uids: [String]) in outputs.filter { uids.contains($0.uid) }.map(\.name).formatted(.list(type: .and)) }
+    private func calibrationProblem(_ outcome: CalibrationOutcome, outputs speakers: [AudioDevice]) -> String? {
+        let names = { (uids: [String]) in speakers.filter { uids.contains($0.uid) }.map(\.name).formatted(.list(type: .and)) }
         if !outcome.unsteady.isEmpty {
             return "\(names(outcome.unsteady)) gave a different answer each time, so it stays roughly in step for now. Move it or the Mac a little closer and fine-tune again."
         }
@@ -1387,41 +1181,16 @@ final class KodoModel {
 
     // MARK: - Devices coming and going
 
-    private func listenForDeviceChanges() {
-        for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
-            var address = AudioObjectID.address(selector)
-            let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-                MainActor.assumeIsolated {
-                    self?.devicesChanged()
-                }
-            }
-            AudioObjectAddPropertyListenerBlock(.system, &address, .main, listener)
-        }
-        // An app opening a new audio process, like a browser starting a tab's helper.
-        var address = AudioObjectID.address(kAudioHardwarePropertyProcessObjectList)
-        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            MainActor.assumeIsolated {
-                self?.appsMayHaveChanged()
-            }
-        }
-        AudioObjectAddPropertyListenerBlock(.system, &address, .main, listener)
-    }
+    // MARK: - Devices coming and going
 
     /// A speaker that reconnects gets a new object ID, which changes the needed setups, so
     /// the group picks it up again with its saved volume and delay.
     private func devicesChanged() {
-        let current = AudioDevice.all().filter(\.isOutput)
-        if current != outputs {
-            let wasPlaying = isSyncPlaying ? Set(activeOutputs.map(\.uid)) : []
-            outputs = current
-            reportedLatencies = [:]
+        let wasPlaying = isSyncPlaying ? Set(activeOutputs.map(\.uid)) : []
+        if devices.refreshOutputs() {
             for uid in wasPlaying.subtracting(activeOutputs.map(\.uid)) {
                 recordDropout(uid)
             }
-        }
-        let kodo = KodoOutput.device()
-        if kodo != kodoOutput {
-            kodoOutput = kodo
         }
         refreshDefaultOutput()
         reconcileEngines()
@@ -1429,13 +1198,11 @@ final class KodoModel {
     }
 
     private func refreshDefaultOutput() {
-        let id = AudioDevice.defaultOutputID
-        if id != defaultOutputID {
-            defaultOutputID = id
+        if devices.refreshDefaultOutput() {
             defaultOutputMoved()
         }
         refreshHardwareLevels()
-        listenToOutputLevel()
+        devices.listenToOutputLevel()
     }
 
     private func refreshHardwareLevels() {
@@ -1444,18 +1211,25 @@ final class KodoModel {
         }
         // In case the listener missed a key press.
         followOutputLevel()
-        var volumes: [AudioObjectID: Float] = [:]
-        var mutes: [AudioObjectID: Bool] = [:]
-        for output in outputs + [kodoOutput].compactMap(\.self) {
-            // Mid-drag a speaker still reports where the slider was a moment ago.
-            volumes[output.id] = isSettling(output.id) ? hardwareVolumes[output.id] : output.hardwareVolume
-            mutes[output.id] = output.hardwareMute
+        devices.refreshHardwareLevels()
+    }
+
+    private func rememberBalance() {
+        volumeKeys.remember(group: activeOutputs)
+    }
+
+    private func followOutputLevel() {
+        volumeKeys.follow(group: isSyncPlaying ? activeOutputs : nil)
+    }
+
+    /// An app opening a new audio process, like a browser starting a tab's helper.
+    private func listenForProcessChanges() {
+        var address = AudioObjectID.address(kAudioHardwarePropertyProcessObjectList)
+        let listener: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
+            MainActor.assumeIsolated {
+                self?.appsMayHaveChanged()
+            }
         }
-        if volumes != hardwareVolumes {
-            hardwareVolumes = volumes
-        }
-        if mutes != hardwareMutes {
-            hardwareMutes = mutes
-        }
+        AudioObjectAddPropertyListenerBlock(.system, &address, .main, listener)
     }
 }
