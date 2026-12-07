@@ -147,6 +147,10 @@ over one buffer, so the moves don't click.
   continuous animation in AppKit, as `PlayingIndicator` does, and let nothing
   move while the menu is closed (`KodoModel.isMenuOpen`). With the menu closed,
   Kodo should sit well under 1% CPU while Sync plays.
+- Listen, don't poll. Apps, playback, devices and levels all reach Kodo through
+  Core Audio listeners and the list of running apps, so an idle Kodo with the
+  menu closed wakes for nothing. The only repeating timers are the dropout check
+  while Sync plays and Keep in Sync's check while that setting is on.
 - Give `Binding(get:set:)` a closure, `set: { model.rooms.choose($0) }`, never a bare
   method like `set: model.rooms.choose`. Swift 6.3, which CI uses, crashes while
   building the conversion for a main-actor method passed that way.

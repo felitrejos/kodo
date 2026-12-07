@@ -36,15 +36,22 @@ final class Engines {
     }
 
     @ObservationIgnored private var slots: [Destination: Slot] = [:]
-    /// Watches on the devices engines play through, and how each looked when its engine
-    /// started.
-    @ObservationIgnored private var deviceWatches: [AudioObjectID: (state: DeviceState, block: AudioObjectPropertyListenerBlock)] = [:]
+    /// How each device an engine plays through looked when its engine started.
+    @ObservationIgnored private var deviceStates: [AudioObjectID: DeviceState] = [:]
+    @ObservationIgnored private let deviceListeners = AudioListeners([
+        AudioObjectID.address(kAudioDevicePropertyNominalSampleRate),
+        AudioObjectID.address(kAudioDevicePropertyStreamConfiguration, scope: kAudioObjectPropertyScopeOutput),
+        AudioObjectID.address(kAudioDevicePropertyDeviceIsAlive),
+    ])
     @ObservationIgnored private var deviceCheckTask: Task<Void, Never>?
     /// Recent dropouts per speaker UID: a gap in the engine's timeline, a speaker restarting
     /// its stream mid-song, or a speaker falling out of the group.
     @ObservationIgnored private var dropoutLog = DropoutLog<String>()
     /// The Sync engine's glitch count when last looked at, to notice new ones.
     @ObservationIgnored private var seenGlitches: (engine: ObjectIdentifier, count: Int)?
+    /// Looks at the Sync engine's glitch count every few seconds while it runs.
+    @ObservationIgnored private var dropoutCheckTask: Task<Void, Never>?
+    private static let dropoutCheckInterval: Duration = .seconds(5)
     private let devices: Devices
     private let rooms: Rooms
     private let mixer: Mixer
@@ -55,6 +62,7 @@ final class Engines {
         self.rooms = rooms
         self.mixer = mixer
         self.problems = problems
+        deviceListeners.changed = { [weak self] _ in self?.deviceMayHaveChanged() }
     }
 
     /// The engine playing the group while Sync plays.
@@ -102,6 +110,7 @@ final class Engines {
         routeApps()
         applyMix()
         watchEngineDevices()
+        watchForDropouts()
     }
 
     private func stop(_ destination: Destination) {
@@ -185,36 +194,13 @@ final class Engines {
     /// Watches every device an engine plays through for changes that can break the stream.
     private func watchEngineDevices() {
         let inUse = Set(slots.values.flatMap { $0.engine.outputs })
-        for id in deviceWatches.keys where !inUse.contains(where: { $0.id == id }) {
-            unwatch(id)
-        }
-        for device in inUse where deviceWatches[device.id] == nil {
-            let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-                MainActor.assumeIsolated {
-                    self?.deviceMayHaveChanged()
-                }
-            }
-            for var address in Self.deviceWatchAddresses {
-                AudioObjectAddPropertyListenerBlock(device.id, &address, .main, block)
-            }
-            deviceWatches[device.id] = (DeviceState(device), block)
+        let ids = Set(inUse.map(\.id))
+        deviceListeners.listen(to: ids)
+        deviceStates = deviceStates.filter { ids.contains($0.key) }
+        for device in inUse where deviceStates[device.id] == nil {
+            deviceStates[device.id] = DeviceState(device)
         }
     }
-
-    private func unwatch(_ id: AudioObjectID) {
-        guard let watch = deviceWatches.removeValue(forKey: id) else {
-            return
-        }
-        for var address in Self.deviceWatchAddresses {
-            AudioObjectRemovePropertyListenerBlock(id, &address, .main, watch.block)
-        }
-    }
-
-    private static let deviceWatchAddresses = [
-        AudioObjectID.address(kAudioDevicePropertyNominalSampleRate),
-        AudioObjectID.address(kAudioDevicePropertyStreamConfiguration, scope: kAudioObjectPropertyScopeOutput),
-        AudioObjectID.address(kAudioDevicePropertyDeviceIsAlive),
-    ]
 
     /// Kodo's own sample rate changes set these off too, so wait for things to settle, then
     /// rebuild only the engines whose devices really look different from when they started.
@@ -225,8 +211,8 @@ final class Engines {
             guard let self, !Task.isCancelled else {
                 return
             }
-            let changed = Set(deviceWatches.compactMap { id, watch in
-                devices.outputs.first { $0.id == id }.flatMap { DeviceState($0) == watch.state ? nil : id }
+            let changed = Set(deviceStates.compactMap { id, state in
+                devices.outputs.first { $0.id == id }.flatMap { DeviceState($0) == state ? nil : id }
             })
             guard !changed.isEmpty else {
                 return
@@ -238,7 +224,7 @@ final class Engines {
                 stop(destination)
             }
             for id in changed {
-                unwatch(id)
+                deviceStates[id] = nil
             }
             reconcile()
         }
@@ -252,6 +238,26 @@ final class Engines {
 
     func dropoutCount(for output: AudioDevice) -> Int {
         dropoutLog.count(for: output.uid, at: .now)
+    }
+
+    private func watchForDropouts() {
+        guard syncSlot != nil else {
+            dropoutCheckTask?.cancel()
+            dropoutCheckTask = nil
+            return
+        }
+        guard dropoutCheckTask == nil else {
+            return
+        }
+        dropoutCheckTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.dropoutCheckInterval)
+                guard let self, !Task.isCancelled else {
+                    return
+                }
+                checkForDropouts()
+            }
+        }
     }
 
     /// New glitches in the Sync engine since the last look. The group runs on the lead's

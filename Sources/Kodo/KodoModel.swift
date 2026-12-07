@@ -18,12 +18,11 @@ final class KodoModel {
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
 
-    /// Whether the menu is showing. While it's closed nothing animates and Kodo looks in
-    /// less often, since there's nothing to show.
+    /// Whether the menu is showing. While it's open Kodo follows every speaker's level; while
+    /// it's closed nothing animates, since there's nothing to show.
     private(set) var isMenuOpen = false
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
 
-    @ObservationIgnored private var appWatchTask: Task<Void, Never>?
     @ObservationIgnored private var publishedControlState: SyncControlState?
     private let isPreview: Bool
 
@@ -76,7 +75,6 @@ final class KodoModel {
                 self?.store.saveNow()
             }
         }
-        watchApps()
         engines.reconcile()
         rooms.rememberBalance()
         alignment.scheduleSyncChecks()
@@ -106,6 +104,7 @@ final class KodoModel {
         if open {
             mixer.refreshPlayback()
             refreshHardwareLevels()
+            engines.checkForDropouts()
         }
     }
 
@@ -129,21 +128,6 @@ final class KodoModel {
     }
 
     // MARK: - Watching
-
-    /// Looks in on the Sync engine's health every few seconds.
-    private func watchApps() {
-        appWatchTask?.cancel()
-        let interval: Duration = .seconds(5)
-        appWatchTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: interval)
-                guard let self, !Task.isCancelled else {
-                    return
-                }
-                engines.checkForDropouts()
-            }
-        }
-    }
 
     /// A speaker that reconnects gets a new object ID, which changes the needed setups, so
     /// the group picks it up again with its saved volume and delay.
