@@ -17,6 +17,7 @@ final class KodoModel {
     let engines: Engines
     let alignment: Alignment
     let soundMenu: SoundMenuDriver
+    let microphone: Microphone
 
     /// Whether the menu is showing. While it's open Kodo follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
@@ -32,6 +33,7 @@ final class KodoModel {
         engines = Engines(devices: devices, rooms: rooms, mixer: mixer, problems: problems)
         alignment = Alignment(rooms: rooms, mixer: mixer, engines: engines, problems: problems)
         soundMenu = SoundMenuDriver(store: store, rooms: rooms, problems: problems, status: kodoOutputStatus)
+        microphone = Microphone(devices: devices, problems: problems)
     }
 
     /// Kodo on this Mac's audio, with the settings saved last time.
@@ -42,11 +44,17 @@ final class KodoModel {
     }
 
     /// Fixed sample data for designing the menu without touching any audio.
-    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodoSettings, isSyncOn: Bool, defaultOutputID: AudioObjectID?, kodoOutputStatus: KodoOutput.Status = .unavailable) {
+    convenience init(
+        previewOutputs: [AudioDevice], inputs: [AudioDevice] = [], mutableInputs: Set<AudioObjectID> = [],
+        apps: [AudioApp], settings: KodoSettings, isSyncOn: Bool, defaultOutputID: AudioObjectID?,
+        defaultInputID: AudioObjectID? = nil, kodoOutputStatus: KodoOutput.Status = .unavailable
+    ) {
         var settings = settings
         settings.syncEnabled = isSyncOn
         let store = SettingsStore(preview: settings)
-        let devices = Devices(preview: previewOutputs, defaultOutputID: defaultOutputID, store: store)
+        let devices = Devices(
+            preview: previewOutputs, defaultOutputID: defaultOutputID,
+            inputs: inputs, mutableInputs: mutableInputs, defaultInputID: defaultInputID, store: store)
         self.init(store: store, devices: devices, apps: apps, kodoOutputStatus: kodoOutputStatus)
     }
 
@@ -60,8 +68,12 @@ final class KodoModel {
         engines.reconciled = { [weak alignment] in alignment?.followSyncEngine() }
         devices.listen(
             devicesChanged: { [weak self] in self?.devicesChanged() },
-            outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() })
+            outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() },
+            inputChanged: { [weak self] in self?.refreshDefaultInput() },
+            inputMuteChanged: { [weak microphone] in microphone?.followInputMute() })
         refreshDefaultOutput()
+        _ = devices.refreshDefaultInput()
+        microphone.followInputMute()
         mixer.listenForProcessChanges()
         mixer.refresh()
         _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -133,8 +145,20 @@ final class KodoModel {
             engines.recordDepartures(from: wasPlaying)
         }
         refreshDefaultOutput()
+        // The Mac can switch to a mic before announcing it as connected, so a new list may
+        // complete a switch already heard.
+        if devices.refreshInputs() {
+            _ = devices.refreshDefaultInput()
+            microphone.inputMoved()
+        }
         engines.reconcile()
         rooms.rememberBalance()
+    }
+
+    private func refreshDefaultInput() {
+        if devices.refreshDefaultInput() {
+            microphone.inputMoved()
+        }
     }
 
     private func refreshDefaultOutput() {

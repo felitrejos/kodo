@@ -2,8 +2,8 @@ import AudioToolbox
 import CoreAudio
 import Observation
 
-/// The Mac's outputs as Core Audio reports them, which one the Mac plays to, and each one's
-/// own volume and mute.
+/// The Mac's outputs and inputs as Core Audio reports them, which ones the Mac plays to and
+/// listens with, and each one's own volume and mute.
 @MainActor
 @Observable
 final class Devices {
@@ -16,6 +16,10 @@ final class Devices {
     /// for every output while the menu shows them.
     private(set) var hardwareVolumes: [AudioObjectID: Float] = [:]
     private(set) var hardwareMutes: [AudioObjectID: Bool] = [:]
+    private(set) var inputs: [AudioDevice]
+    private(set) var defaultInputID: AudioObjectID?
+    /// Each input's own mute switch, for the inputs that have one.
+    private(set) var inputMutes: [AudioObjectID: Bool] = [:]
 
     private let store: SettingsStore
     /// Fixed sample outputs, whose IDs mean nothing to Core Audio.
@@ -38,38 +42,63 @@ final class Devices {
     /// A speaker's level to read again once it stops echoing Kodo's last change.
     @ObservationIgnored private var settledReads: [AudioObjectID: Task<Void, Never>] = [:]
     @ObservationIgnored private var outputLevelChanged: () -> Void = {}
+    /// The Mac input's mute switch, which Control Center and other apps can flip too.
+    @ObservationIgnored private let inputMuteListener = AudioListeners(
+        [AudioObjectID.address(kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeInput)])
+    @ObservationIgnored private var inputMuteChanged: () -> Void = {}
 
     init(store: SettingsStore) {
         self.store = store
         isPreview = false
-        outputs = AudioDevice.all().filter(\.isOutput)
+        let devices = AudioDevice.all()
+        outputs = devices.filter(\.isOutput)
+        inputs = devices.filter(\.isInput)
+        inputMutes = Self.mutes(of: inputs)
         kodoOutput = KodoOutput.device()
         levelListeners.changed = { [weak self] in self?.levelChanged(on: $0) }
+        inputMuteListener.changed = { [weak self] in self?.inputMuteMoved(on: $0) }
     }
 
-    /// Fixed outputs for previews and tests, at 60% except displays, which have no volume.
-    init(preview outputs: [AudioDevice], defaultOutputID: AudioObjectID?, store: SettingsStore) {
+    /// Fixed outputs for previews and tests, at 60% except displays, which have no volume,
+    /// and fixed inputs, each unmuted if it has a mute switch.
+    init(
+        preview outputs: [AudioDevice], defaultOutputID: AudioObjectID?,
+        inputs: [AudioDevice] = [], mutableInputs: Set<AudioObjectID> = [], defaultInputID: AudioObjectID? = nil,
+        store: SettingsStore
+    ) {
         self.store = store
         isPreview = true
         self.outputs = outputs
         self.defaultOutputID = defaultOutputID
+        self.inputs = inputs
+        self.defaultInputID = defaultInputID
+        inputMutes = Dictionary(uniqueKeysWithValues: mutableInputs.map { ($0, false) })
         let withVolume = outputs.filter { $0.transport != .display }
         hardwareVolumes = Dictionary(uniqueKeysWithValues: withVolume.map { ($0.id, Float(0.6)) })
         hardwareMutes = Dictionary(uniqueKeysWithValues: withVolume.map { ($0.id, false) })
     }
 
-    /// Calls `devicesChanged` when outputs come and go or the Mac's output moves, and
-    /// `outputLevelChanged` when the Mac output's volume or mute changes.
-    func listen(devicesChanged: @escaping () -> Void, outputLevelChanged: @escaping () -> Void) {
+    /// Calls `devicesChanged` when devices come and go or the Mac's output moves,
+    /// `outputLevelChanged` when the Mac output's volume or mute changes, `inputChanged` when
+    /// the Mac's input moves, and `inputMuteChanged` when the Mac input's mute switch flips.
+    func listen(
+        devicesChanged: @escaping () -> Void,
+        outputLevelChanged: @escaping () -> Void,
+        inputChanged: @escaping () -> Void,
+        inputMuteChanged: @escaping () -> Void
+    ) {
         self.outputLevelChanged = outputLevelChanged
-        let block: AudioObjectPropertyListenerBlock = { _, _ in
-            MainActor.assumeIsolated {
-                devicesChanged()
-            }
-        }
-        for selector in [kAudioHardwarePropertyDevices, kAudioHardwarePropertyDefaultOutputDevice] {
+        self.inputMuteChanged = inputMuteChanged
+        let handlers = [
+            kAudioHardwarePropertyDevices: devicesChanged,
+            kAudioHardwarePropertyDefaultOutputDevice: devicesChanged,
+            kAudioHardwarePropertyDefaultInputDevice: inputChanged,
+        ]
+        for (selector, handler) in handlers {
             var address = AudioObjectID.address(selector)
-            AudioObjectAddPropertyListenerBlock(.system, &address, .main, block)
+            AudioObjectAddPropertyListenerBlock(.system, &address, .main) { _, _ in
+                MainActor.assumeIsolated(handler)
+            }
         }
     }
 
@@ -214,6 +243,77 @@ final class Devices {
             settledReads[device] = nil
             levelChanged(on: device)
         }
+    }
+
+    // MARK: - The Mac's input
+
+    var defaultInput: AudioDevice? {
+        inputs.first { $0.id == defaultInputID }
+    }
+
+    /// Reads the inputs again. Returns whether they changed.
+    func refreshInputs() -> Bool {
+        let current = AudioDevice.all().filter(\.isInput)
+        guard current != inputs else {
+            return false
+        }
+        inputs = current
+        inputMutes = Self.mutes(of: current)
+        return true
+    }
+
+    /// Reads which input the Mac listens with. Returns whether it moved.
+    func refreshDefaultInput() -> Bool {
+        let id = AudioDevice.defaultInputID
+        guard id != defaultInputID else {
+            return false
+        }
+        moveInput(to: id)
+        return true
+    }
+
+    /// Makes `input` the Mac's input, as the Sound settings would.
+    func chooseInput(_ input: AudioDevice) throws {
+        if !isPreview {
+            try input.makeDefaultInput()
+        }
+        moveInput(to: input.id)
+    }
+
+    /// Follows the mute switch of the Mac's input, read fresh, since an input that wasn't the
+    /// Mac's could flip unheard.
+    private func moveInput(to id: AudioObjectID?) {
+        defaultInputID = id
+        guard !isPreview else {
+            return
+        }
+        inputMuteListener.listen(to: Set([id].compactMap(\.self)))
+        if let input = defaultInput {
+            note(inputMuted: input.inputMute, of: input.id)
+        }
+    }
+
+    func writeInputMute(_ muted: Bool, to input: AudioDevice) throws {
+        if !isPreview {
+            try input.setInputMute(muted)
+        }
+        inputMutes[input.id] = muted
+    }
+
+    /// Takes a reading of an input's mute switch.
+    func note(inputMuted muted: Bool?, of input: AudioObjectID) {
+        if inputMutes[input] != muted {
+            inputMutes[input] = muted
+        }
+    }
+
+    private func inputMuteMoved(on input: AudioObjectID) {
+        note(inputMuted: inputs.first { $0.id == input }?.inputMute, of: input)
+        inputMuteChanged()
+    }
+
+    private static func mutes(of inputs: [AudioDevice]) -> [AudioObjectID: Bool] {
+        Dictionary(uniqueKeysWithValues: inputs.compactMap { input in input.inputMute.map { (input.id, $0) } })
     }
 
     // MARK: - Volume and mute

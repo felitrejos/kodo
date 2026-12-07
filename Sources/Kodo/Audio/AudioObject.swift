@@ -76,8 +76,12 @@ extension AudioObjectID {
         return value?.takeRetainedValue() as String? ?? ""
     }
 
-    func write<Value: BitwiseCopyable>(_ selector: AudioObjectPropertySelector, _ value: Value) throws {
-        var address = Self.address(selector)
+    func write<Value: BitwiseCopyable>(
+        _ selector: AudioObjectPropertySelector,
+        scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,
+        _ value: Value
+    ) throws {
+        var address = Self.address(selector, scope: scope)
         var value = value
         try check(
             AudioObjectSetPropertyData(self, &address, 0, nil, UInt32(MemoryLayout<Value>.size), &value),
