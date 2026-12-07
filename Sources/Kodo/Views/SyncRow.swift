@@ -9,10 +9,10 @@ struct SyncRow: View {
         HStack(spacing: 10) {
             Image(systemName: "hifispeaker.2.fill")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(model.isSyncOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .foregroundStyle(model.rooms.isSyncOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
                 .frame(width: Design.chipSize, height: Design.chipSize)
-                .background(model.isSyncOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
-                .opacity(model.isSyncPaused ? 0.5 : 1)
+                .background(model.rooms.isSyncOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary), in: .circle)
+                .opacity(model.rooms.isSyncPaused ? 0.5 : 1)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Speaker Sync")
@@ -28,7 +28,7 @@ struct SyncRow: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
-            Toggle("Speaker Sync", isOn: Binding(get: { model.store.settings.syncEnabled }, set: { model.setSyncOn($0) }))
+            Toggle("Speaker Sync", isOn: Binding(get: { model.rooms.isSyncEnabled }, set: { model.rooms.setSyncOn($0) }))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .labelsHidden()
@@ -36,11 +36,11 @@ struct SyncRow: View {
     }
 
     private var status: String {
-        let count = model.activeOutputs.count
-        if model.isSyncPaused {
+        let count = model.rooms.activeOutputs.count
+        if model.rooms.isSyncPaused {
             return "Waiting for its speakers"
         }
-        guard model.isSyncOn else {
+        guard model.rooms.isSyncOn else {
             return "Off"
         }
         switch count {

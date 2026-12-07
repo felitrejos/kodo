@@ -41,7 +41,7 @@ struct KodoApp: App {
         MenuBarExtra {
             MenuContent(model: delegate.model)
         } label: {
-            Image(nsImage: MenuBarIcon.image(delegate.model.menuBarStyle))
+            Image(nsImage: MenuBarIcon.image(delegate.model.rooms.menuBarStyle))
                 .accessibilityLabel("Kodo")
         }
         .menuBarExtraStyle(.window)
@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func application(_ application: NSApplication, open urls: [URL]) {
         for url in urls {
             if let on = SyncControlState.requestedSync(in: url) {
-                model.setSyncOn(on)
+                model.rooms.setSyncOn(on)
             }
         }
     }

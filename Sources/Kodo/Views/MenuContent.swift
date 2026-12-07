@@ -8,14 +8,14 @@ struct MenuContent: View {
             HeaderView(model: model)
             GlassEffectContainer(spacing: Design.cardSpacing) {
                 VStack(spacing: Design.cardSpacing) {
-                    if let offer = model.soundMenuOffer {
+                    if let offer = model.soundMenu.offer {
                         SoundMenuOfferCard(model: model, offer: offer)
                     }
                     SpeakersCard(model: model)
                     AppsCard(model: model)
                 }
             }
-            if let problem = model.problem {
+            if let problem = model.problems.current {
                 Label(problem, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
@@ -25,7 +25,7 @@ struct MenuContent: View {
         }
         .padding(Design.outerPadding)
         .frame(width: Design.menuWidth)
-        .animation(Design.animation, value: model.isSyncOn)
+        .animation(Design.animation, value: model.rooms.isSyncOn)
         .onAppear { model.setMenuOpen(true) }
         .onDisappear { model.setMenuOpen(false) }
     }

@@ -16,6 +16,7 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     let inputChannels: Int
 
     var isOutput: Bool { outputChannels > 0 }
+    var isWireless: Bool { transport == .bluetooth || transport == .airPlay }
     var isInput: Bool { inputChannels > 0 }
 
     var symbolName: String {

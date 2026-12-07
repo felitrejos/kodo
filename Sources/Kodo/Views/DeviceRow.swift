@@ -8,8 +8,8 @@ struct DeviceRow: View {
     @State private var showsInspector = false
 
     var body: some View {
-        let isActive = model.isActive(output)
-        let volume = model.volume(for: output)
+        let isActive = model.rooms.isActive(output)
+        let volume = model.rooms.volume(for: output)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 DeviceChip(title: chipTitle, symbol: output.symbolName, isActive: isActive, action: choose)
@@ -38,7 +38,7 @@ struct DeviceRow: View {
                 CapsuleSlider(
                     title: output.name,
                     value: Double(volume),
-                    isMuted: model.isMuted(output),
+                    isMuted: model.rooms.isMuted(output),
                     showsGlyph: true,
                     onToggleMute: toggleMute,
                     onChange: setVolume)
@@ -56,15 +56,15 @@ struct DeviceRow: View {
     }
 
     private var chipTitle: String {
-        if model.isSyncOn {
-            return model.isSelected(output) ? "Remove \(output.name) from Sync" : "Add \(output.name) to Sync"
+        if model.rooms.isSyncOn {
+            return model.rooms.isSelected(output) ? "Remove \(output.name) from Sync" : "Add \(output.name) to Sync"
         }
         return "Play through \(output.name)"
     }
 
     /// Only while it's playing in the group, where the dropouts were heard.
     private var isCuttingOut: Bool {
-        model.isSyncOn && model.isSelected(output) && model.isCuttingOut(output)
+        model.rooms.isSyncOn && model.rooms.isSelected(output) && model.engines.isCuttingOut(output)
     }
 
     private var detail: String {
@@ -74,10 +74,10 @@ struct DeviceRow: View {
         if isCuttingOut {
             return "\(output.kindDescription) · cutting out"
         }
-        if model.isSyncOn, model.isSelected(output), let delay = model.delay(for: output), delay >= 0.0005 {
+        if model.rooms.isSyncOn, model.rooms.isSelected(output), let delay = model.rooms.delay(for: output), delay >= 0.0005 {
             return "\(output.kindDescription) · waits \((delay * 1000).formatted(.number.precision(.fractionLength(0)))) ms"
         }
-        if model.isSyncOn, model.activeOutputs.count > 1, model.leadSpeaker == output {
+        if model.rooms.isSyncOn, model.rooms.activeOutputs.count > 1, model.rooms.leadSpeaker == output {
             return "\(output.kindDescription) · leads"
         }
         return output.kindDescription
@@ -85,16 +85,16 @@ struct DeviceRow: View {
 
     private func choose() {
         withAnimation(Design.animation) {
-            model.choose(output)
+            model.rooms.choose(output)
         }
     }
 
     private func setVolume(_ volume: Double) {
-        model.setVolume(Float(volume), for: output)
+        model.rooms.setVolume(Float(volume), for: output)
     }
 
     private func toggleMute() {
-        model.toggleMute(output)
+        model.rooms.toggleMute(output)
     }
 
     private func showInspector() {

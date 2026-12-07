@@ -8,7 +8,7 @@ struct AppsCard: View {
             Text("Apps")
                 .bold()
                 .accessibilityAddTraits(.isHeader)
-            let apps = model.visibleApps
+            let apps = model.mixer.visibleApps
             if apps.isEmpty {
                 Text("Apps show up here while they play sound.")
                     .font(.callout)
@@ -18,8 +18,8 @@ struct AppsCard: View {
                     AppRow(model: model, app: app)
                 }
             }
-            if model.hiddenAppCount > 0 {
-                Button(model.showsHiddenApps ? "Hide Hidden Apps" : "Show \(model.hiddenAppCount) Hidden", action: toggleHidden)
+            if model.mixer.hiddenAppCount > 0 {
+                Button(model.mixer.showsHiddenApps ? "Hide Hidden Apps" : "Show \(model.mixer.hiddenAppCount) Hidden", action: toggleHidden)
                     .buttonStyle(.plain)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -29,7 +29,7 @@ struct AppsCard: View {
 
     private func toggleHidden() {
         withAnimation(Design.animation) {
-            model.showsHiddenApps.toggle()
+            model.mixer.showsHiddenApps.toggle()
         }
     }
 }

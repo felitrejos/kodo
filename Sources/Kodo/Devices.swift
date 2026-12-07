@@ -18,8 +18,9 @@ final class Devices {
     private(set) var hardwareMutes: [AudioObjectID: Bool] = [:]
     var showsHiddenOutputs = false
 
-    @ObservationIgnored private let store: SettingsStore
-    @ObservationIgnored private let isPreview: Bool
+    private let store: SettingsStore
+    /// Fixed sample outputs, whose IDs mean nothing to Core Audio.
+    private let isPreview: Bool
     /// Told when hiding or showing a speaker changes what the engines play.
     @ObservationIgnored var changed: (AudioChange) -> Void = { _ in }
     @ObservationIgnored private var reportedLatencies: [AudioObjectID: Double] = [:]
@@ -39,14 +40,15 @@ final class Devices {
         kodoOutput = KodoOutput.device()
     }
 
-    /// Fixed outputs at 60%, for previews and tests.
+    /// Fixed outputs for previews and tests, at 60% except displays, which have no volume.
     init(preview outputs: [AudioDevice], defaultOutputID: AudioObjectID?, store: SettingsStore) {
         self.store = store
         isPreview = true
         self.outputs = outputs
         self.defaultOutputID = defaultOutputID
-        hardwareVolumes = Dictionary(uniqueKeysWithValues: outputs.map { ($0.id, Float(0.6)) })
-        hardwareMutes = Dictionary(uniqueKeysWithValues: outputs.map { ($0.id, false) })
+        let withVolume = outputs.filter { $0.transport != .display }
+        hardwareVolumes = Dictionary(uniqueKeysWithValues: withVolume.map { ($0.id, Float(0.6)) })
+        hardwareMutes = Dictionary(uniqueKeysWithValues: withVolume.map { ($0.id, false) })
     }
 
     /// Calls `devicesChanged` when outputs come and go or the Mac's output moves, and
@@ -96,7 +98,7 @@ final class Devices {
         changed(.engines)
     }
 
-    /// Reads the outputs again. Returns whether they changed.
+    /// Reads the outputs and Kodo's own output again. Returns whether the outputs changed.
     func refreshOutputs() -> Bool {
         let current = AudioDevice.all().filter(\.isOutput)
         let kodo = KodoOutput.device()
@@ -113,6 +115,9 @@ final class Devices {
 
     /// The latency an output reports for itself, read once per connection.
     func reportedLatency(of output: AudioDevice) -> Double {
+        guard !isPreview else {
+            return 0
+        }
         if let latency = reportedLatencies[output.id] {
             return latency
         }
@@ -142,10 +147,6 @@ final class Devices {
     }
 
     func makeDefault(_ output: AudioDevice) throws {
-        guard !isPreview else {
-            defaultOutputID = output.id
-            return
-        }
         try output.makeDefaultOutput()
         defaultOutputID = output.id
         listenToOutputLevel()
@@ -163,7 +164,7 @@ final class Devices {
 
     /// Watches the Mac output's own volume and mute, moving the watch when the output changes.
     func listenToOutputLevel() {
-        guard !isPreview, outputLevelListener?.device != defaultOutputID else {
+        guard outputLevelListener?.device != defaultOutputID else {
             return
         }
         let selectors = [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute]
@@ -223,9 +224,6 @@ final class Devices {
     }
 
     func refreshHardwareLevels() {
-        guard !isPreview else {
-            return
-        }
         var volumes: [AudioObjectID: Float] = [:]
         var mutes: [AudioObjectID: Bool] = [:]
         for output in outputs + [kodoOutput].compactMap(\.self) {

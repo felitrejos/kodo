@@ -10,7 +10,7 @@ struct DeviceInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                DeviceChip(title: output.name, symbol: output.symbolName, isActive: model.isActive(output), action: {})
+                DeviceChip(title: output.name, symbol: output.symbolName, isActive: model.rooms.isActive(output), action: {})
                     .allowsHitTesting(false)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(output.name)
@@ -32,7 +32,7 @@ struct DeviceInspector: View {
                     if let latency = details.reportedLatency {
                         InspectorRow(label: "Driver latency", value: milliseconds(latency))
                     }
-                    if model.isSelected(output) {
+                    if model.rooms.isSelected(output) {
                         GridRow {
                             Divider()
                                 .gridCellColumns(2)
@@ -41,11 +41,11 @@ struct DeviceInspector: View {
                         if dropouts > 0 {
                             InspectorRow(label: "Dropouts", value: dropouts == 1 ? "1 in the last 10 min" : "\(dropouts) in the last 10 min")
                         }
-                        if model.isSyncOn {
+                        if model.rooms.isSyncOn {
                             GridRow {
                                 Text("Nudge")
                                     .foregroundStyle(.secondary)
-                                NudgeControl(trim: model.trim(for: output), nudge: nudge)
+                                NudgeControl(trim: model.rooms.trim(for: output), nudge: nudge)
                             }
                         }
                     }
@@ -53,7 +53,7 @@ struct DeviceInspector: View {
                 .font(.callout)
             }
 
-            if model.isCuttingOut(output) {
+            if model.engines.isCuttingOut(output) {
                 Label(advice, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(.orange)
@@ -71,7 +71,7 @@ struct DeviceInspector: View {
     }
 
     private var dropouts: Int {
-        model.dropoutCount(for: output)
+        model.engines.dropoutCount(for: output)
     }
 
     /// Kodo hears the dropouts on the Mac's side; the cause is nearly always the link.
@@ -89,7 +89,7 @@ struct DeviceInspector: View {
     /// What fine-tuning means for this speaker, in terms of what you hear. The raw
     /// measurement includes delays every speaker shares, so only the difference is shown.
     private var syncStatus: String {
-        guard model.measurement(for: output) != nil, let delay = model.delay(for: output) else {
+        guard model.rooms.measurement(for: output) != nil, let delay = model.rooms.delay(for: output) else {
             return "Approximate"
         }
         if delay == 0 {
@@ -126,6 +126,6 @@ struct DeviceInspector: View {
     }
 
     private func nudge(_ seconds: Double) {
-        model.nudge(output, by: seconds)
+        model.rooms.nudge(output, by: seconds)
     }
 }

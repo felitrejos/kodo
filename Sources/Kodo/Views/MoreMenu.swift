@@ -5,7 +5,7 @@ struct MoreMenu: View {
 
     var body: some View {
         Menu("More", systemImage: "ellipsis") {
-            Toggle("Keep in Sync Automatically", isOn: Binding(get: { model.store.settings.keepsInSync }, set: { model.setKeepsInSync($0) }))
+            Toggle("Keep in Sync Automatically", isOn: Binding(get: { model.alignment.keepsInSync }, set: { model.alignment.setKeepsInSync($0) }))
                 .help("Every 10 minutes while music plays, listens with the microphone for a few seconds and corrects any drift")
             Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
             soundOutputItem
@@ -24,13 +24,13 @@ struct MoreMenu: View {
     /// either choice: removing while Kodo is in the Sound list, adding once you've said Not Now.
     /// Both ask for your password, then Kodo restarts.
     @ViewBuilder private var soundOutputItem: some View {
-        switch model.kodoOutputStatus {
+        switch model.soundMenu.status {
         case .installed, .outdated:
-            Button("Remove Kodo from Sound Menu…") { model.removeKodoOutput() }
-                .disabled(model.isInstallingKodoOutput)
-        case .notInstalled where model.store.settings.declinedSoundMenu:
-            Button("Add Kodo to Sound Menu…") { model.installKodoOutput() }
-                .disabled(model.isInstallingKodoOutput)
+            Button("Remove Kodo from Sound Menu…") { model.soundMenu.remove() }
+                .disabled(model.soundMenu.isInstalling)
+        case .notInstalled where model.soundMenu.wasDeclined:
+            Button("Add Kodo to Sound Menu…") { model.soundMenu.install() }
+                .disabled(model.soundMenu.isInstalling)
         case .notInstalled, .unavailable:
             EmptyView()
         }

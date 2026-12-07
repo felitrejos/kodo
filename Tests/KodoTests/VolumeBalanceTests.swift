@@ -30,6 +30,6 @@ struct VolumeBalanceTests {
         var balance = VolumeBalance()
         balance.remember(level: 0.5, volumes: [(1, 0.25)])
         balance.remember(level: 0, volumes: [(1, 0)])
-        #expect(balance.shares == [1: 0.5])
+        #expect(volumes(balance.follow(from: 0, to: 1, volumes: [(1, 0)])) == [1: 0.5])
     }
 }

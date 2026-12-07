@@ -107,7 +107,27 @@ struct KodoSettings: Codable, Equatable {
         }
     }
 
-    static func load(from defaults: UserDefaults = .standard) -> KodoSettings {
+    /// Saved measurements whose runs disagreed by more than this are dropped at launch.
+    static let trustedSpread = 0.005
+
+    /// Whether an app's volume is close enough to 100% that Kodo has nothing to do for it.
+    static func isFullVolume(_ volume: Float) -> Bool {
+        abs(volume - 1) < 0.005
+    }
+
+    /// Drops what shouldn't carry over into a new launch: fine-tunes whose runs disagreed
+    /// wildly, from before results had to agree, where the approximate alignment is safer;
+    /// and apps left at full volume and otherwise untouched, which Kodo shouldn't capture.
+    mutating func tidyForLaunch() {
+        for index in groups.indices {
+            groups[index].measurements = groups[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
+        }
+        appVolumes = appVolumes.filter { id, volume in
+            !Self.isFullVolume(volume) || mutedApps.contains(id) || appRoutes[id] != nil
+        }
+    }
+
+    static func load(from defaults: UserDefaults) -> KodoSettings {
         guard
             let data = defaults.data(forKey: key),
             let settings = try? JSONDecoder().decode(KodoSettings.self, from: data)
@@ -117,7 +137,7 @@ struct KodoSettings: Codable, Equatable {
         return settings
     }
 
-    func save(to defaults: UserDefaults = .standard) {
+    func save(to defaults: UserDefaults) {
         guard let data = try? JSONEncoder().encode(self) else {
             return
         }

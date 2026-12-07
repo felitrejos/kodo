@@ -3,7 +3,7 @@ import SwiftUI
 /// The one-time offer to add Kodo to the Sound list, or to update it.
 struct SoundMenuOfferCard: View {
     let model: KodoModel
-    let offer: KodoModel.SoundMenuOffer
+    let offer: SoundMenuDriver.Offer
 
     var body: some View {
         Card {
@@ -22,13 +22,13 @@ struct SoundMenuOfferCard: View {
             }
             HStack {
                 Spacer()
-                if model.isInstallingKodoOutput {
+                if model.soundMenu.isInstalling {
                     Text("Waiting for your password…")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 } else {
-                    Button("Not Now") { model.declineSoundMenuOffer() }
-                    Button(offer == .add ? "Add" : "Update") { model.installKodoOutput() }
+                    Button("Not Now") { model.soundMenu.decline() }
+                    Button(offer == .add ? "Add" : "Update") { model.soundMenu.install() }
                         .buttonStyle(.glassProminent)
                 }
             }

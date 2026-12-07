@@ -29,7 +29,7 @@ struct AppRow: View {
             }
             .layoutPriority(1)
             Spacer(minLength: 4)
-            Menu("Play \(app.name) Through", systemImage: model.route(for: app)?.symbolName ?? "arrow.triangle.branch") {
+            Menu("Play \(app.name) Through", systemImage: model.mixer.route(for: app)?.symbolName ?? "arrow.triangle.branch") {
                 RouteMenu(model: model, app: app)
             }
             .labelStyle(.iconOnly)
@@ -38,51 +38,51 @@ struct AppRow: View {
             .menuIndicator(.hidden)
             .foregroundStyle(.secondary)
             .fixedSize()
-            .opacity(isHovering || model.route(for: app) != nil ? 1 : 0)
+            .opacity(isHovering || model.mixer.route(for: app) != nil ? 1 : 0)
             .help("Choose where \(app.name) plays")
             CapsuleSlider(
                 title: app.name,
-                value: model.sliderValue(for: app),
-                isMuted: model.isMuted(app),
+                value: model.mixer.sliderValue(for: app),
+                isMuted: model.mixer.isMuted(app),
                 showsGlyph: true,
                 onToggleMute: toggleMute,
-                marker: model.isBoosted(app) ? 0.5 : nil,
+                marker: model.mixer.isBoosted(app) ? 0.5 : nil,
                 onChange: setVolume)
             .frame(width: Design.appSliderWidth)
         }
-        .opacity(app.isPlaying && !model.isHidden(app) ? 1 : 0.6)
+        .opacity(app.isPlaying && !model.mixer.isHidden(app) ? 1 : 0.6)
         .contentShape(.rect)
         .onHover(perform: setHovering)
         .contextMenu {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
             }
-            Toggle("Boost to 200%", isOn: Binding(get: { model.isBoosted(app) }, set: { model.setBoosted($0, for: app) }))
+            Toggle("Boost to 200%", isOn: Binding(get: { model.mixer.isBoosted(app) }, set: { model.mixer.setBoosted($0, for: app) }))
             Divider()
             Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
-            Button(model.isHidden(app) ? "Show in Kodo" : "Hide App", systemImage: model.isHidden(app) ? "eye" : "eye.slash", action: toggleHidden)
+            Button(model.mixer.isHidden(app) ? "Show in Kodo" : "Hide App", systemImage: model.mixer.isHidden(app) ? "eye" : "eye.slash", action: toggleHidden)
         }
     }
 
     private var detail: String? {
-        if model.isHidden(app) {
+        if model.mixer.isHidden(app) {
             return "Hidden"
         }
-        if let route = model.route(for: app) {
+        if let route = model.mixer.route(for: app) {
             return "On \(route.name)"
         }
-        if model.isBoosted(app) {
+        if model.mixer.isBoosted(app) {
             return "Boosted"
         }
         return app.isPlaying ? nil : "Paused"
     }
 
     private func toggleMute() {
-        model.toggleMute(app)
+        model.mixer.toggleMute(app)
     }
 
     private func setVolume(_ position: Double) {
-        model.setSliderValue(position, for: app)
+        model.mixer.setSliderValue(position, for: app)
     }
 
     private func setHovering(_ hovering: Bool) {
@@ -90,12 +90,12 @@ struct AppRow: View {
     }
 
     private func reset() {
-        model.reset(app)
+        model.mixer.reset(app)
     }
 
     private func toggleHidden() {
         withAnimation(Design.animation) {
-            model.setHidden(!model.isHidden(app), for: app)
+            model.mixer.setHidden(!model.mixer.isHidden(app), for: app)
         }
     }
 }

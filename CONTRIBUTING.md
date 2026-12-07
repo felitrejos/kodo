@@ -40,7 +40,7 @@ build/Kodo.app/Contents/MacOS/Kodo --list-apps     # apps with audio, and which 
 | `Sources/Kodo/Audio` | Core Audio: devices, process taps, the aggregate engine, and its real-time renderer. |
 | `Sources/Kodo/Apps` | Finding which apps play audio, with helper processes grouped under their app. |
 | `Sources/Kodo/Views` | The menu, one view per file, with shared sizes and timings in `Design.swift`. |
-| `Sources/Kodo/KodoModel.swift` | App state, and the logic that decides what the engine needs to run. |
+| `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Fine-tune and Keep in Sync), `SoundMenuDriver`, `Problems` (the message the menu shows) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
 | `Driver` | The audio driver behind Kodo's entry in the Sound output list, in C. |
 | `Controls` | The Speaker Sync control for Control Center, an app extension. |
 | `Tests` | `KodoCoreTests` for the signal processing, `KodoTests` for the app. |
@@ -147,8 +147,8 @@ over one buffer, so the moves don't click.
   continuous animation in AppKit, as `PlayingIndicator` does, and let nothing
   move while the menu is closed (`KodoModel.isMenuOpen`). With the menu closed,
   Kodo should sit well under 1% CPU while Sync plays.
-- Give `Binding(get:set:)` a closure, `set: { model.choose($0) }`, never a bare
-  method like `set: model.choose`. Swift 6.3, which CI uses, crashes while
+- Give `Binding(get:set:)` a closure, `set: { model.rooms.choose($0) }`, never a bare
+  method like `set: model.rooms.choose`. Swift 6.3, which CI uses, crashes while
   building the conversion for a main-actor method passed that way.
 
 ## Branches and releases

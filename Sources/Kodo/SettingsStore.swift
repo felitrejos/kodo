@@ -13,13 +13,16 @@ final class SettingsStore {
         }
     }
 
-    @ObservationIgnored private let defaults: UserDefaults?
+    private let defaults: UserDefaults?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     private static let saveDelay: Duration = .milliseconds(500)
 
+    /// Loads the saved settings, tidied for a new launch.
     init(defaults: UserDefaults) {
         self.defaults = defaults
-        settings = KodoSettings.load(from: defaults)
+        var settings = KodoSettings.load(from: defaults)
+        settings.tidyForLaunch()
+        self.settings = settings
     }
 
     /// Settings for previews and tests, never written anywhere.

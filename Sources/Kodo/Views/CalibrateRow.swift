@@ -5,7 +5,7 @@ struct CalibrateRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let progress = model.calibration {
+            if let progress = model.alignment.calibration {
                 ProgressView(value: progress.fraction)
                     .controlSize(.small)
                     .frame(width: 60)
@@ -25,36 +25,36 @@ struct CalibrateRow: View {
                 Button("Fine-tune", systemImage: "waveform.badge.mic", action: calibrate)
                     .controlSize(.small)
                     .buttonStyle(.glass)
-                    .disabled(model.activeOutputs.count < 2)
+                    .disabled(model.rooms.activeOutputs.count < 2)
                     .help("Times each speaker with a short chirp and your Mac's microphone, for an exact match")
             }
         }
     }
 
     private var note: String {
-        if model.activeOutputs.count < 2 {
+        if model.rooms.activeOutputs.count < 2 {
             return "Add another speaker to sync"
         }
         // Sync already works from what each speaker reports about itself; measuring is the
         // optional step from close to exact.
-        if model.needsCalibration {
+        if model.rooms.needsCalibration {
             return "Approximate sync"
         }
-        if model.store.settings.keepsInSync, let check = model.lastSyncCheck {
+        if model.alignment.keepsInSync, let check = model.alignment.lastSyncCheck {
             let when = check.date.formatted(.relative(presentation: .named))
             return check.result == .unclear ? "Couldn't check \(when)" : "Kept in sync \(when)"
         }
-        guard let date = model.group.calibratedAt else {
+        guard let date = model.rooms.group.calibratedAt else {
             return "Fine-tuned"
         }
         return "Fine-tuned \(date.formatted(.relative(presentation: .named)))"
     }
 
     private func calibrate() {
-        model.calibrate()
+        model.alignment.calibrate()
     }
 
     private func cancel() {
-        model.cancelCalibration()
+        model.alignment.cancelCalibration()
     }
 }

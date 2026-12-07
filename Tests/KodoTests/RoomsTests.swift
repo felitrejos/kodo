@@ -9,138 +9,212 @@ struct RoomsTests {
 
     @Test func syncPausesWhileEverySpeakerInTheGroupIsAway() {
         let model = KodoModel(previewOutputs: [airPods], apps: [], settings: PreviewData.settings, isSyncOn: true, defaultOutputID: airPods.id)
-        #expect(!model.isSyncOn)
-        #expect(model.isSyncPaused)
+        #expect(!model.rooms.isSyncOn)
+        #expect(model.rooms.isSyncPaused)
     }
 
     @Test func aNewGroupTakesTheNextFreeNameAndStaysOnWithNoSpeakers() {
         let model = PreviewData.model()
-        model.addGroup()
-        #expect(model.group.name == "Group 2")
-        #expect(model.group.outputs.isEmpty)
-        #expect(model.isSyncOn)
-        model.addGroup()
-        #expect(model.group.name == "Group 3")
-        #expect(model.groups.count == 4)
+        model.rooms.addGroup()
+        #expect(model.rooms.group.name == "Group 2")
+        #expect(model.rooms.group.outputs.isEmpty)
+        #expect(model.rooms.isSyncOn)
+        model.rooms.addGroup()
+        #expect(model.rooms.group.name == "Group 3")
+        #expect(model.rooms.groups.count == 4)
     }
 
     @Test func renamingTrimsAndIgnoresABlankName() {
         let model = PreviewData.model()
-        model.renameGroup(to: "  Kitchen ")
-        #expect(model.group.name == "Kitchen")
-        model.renameGroup(to: "   ")
-        #expect(model.group.name == "Kitchen")
+        model.rooms.renameGroup(to: "  Kitchen ")
+        #expect(model.rooms.group.name == "Kitchen")
+        model.rooms.renameGroup(to: "   ")
+        #expect(model.rooms.group.name == "Kitchen")
     }
 
     @Test func deletingAGroupSwitchesToTheFirstAndKeepsTheLastOne() {
         let model = PreviewData.model()
-        model.selectGroup(model.groups[1].id)
-        model.deleteGroup()
-        #expect(model.groups.map(\.name) == ["Living Room"])
-        #expect(model.group.name == "Living Room")
-        model.deleteGroup()
-        #expect(model.groups.count == 1)
+        model.rooms.selectGroup(model.rooms.groups[1].id)
+        model.rooms.deleteGroup()
+        #expect(model.rooms.groups.map(\.name) == ["Living Room"])
+        #expect(model.rooms.group.name == "Living Room")
+        model.rooms.deleteGroup()
+        #expect(model.rooms.groups.count == 1)
     }
 
     @Test func choosingASpeakerWithSyncOnAddsOrRemovesIt() {
         let model = PreviewData.model()
-        model.choose(airPods)
-        #expect(model.isSelected(airPods))
-        #expect(model.activeOutputs == [speakers, klipsch, airPods])
-        model.choose(airPods)
-        #expect(!model.isSelected(airPods))
+        model.rooms.choose(airPods)
+        #expect(model.rooms.isSelected(airPods))
+        #expect(model.rooms.activeOutputs == [speakers, klipsch, airPods])
+        model.rooms.choose(airPods)
+        #expect(!model.rooms.isSelected(airPods))
     }
 
     @Test func choosingASpeakerWithSyncOffPlaysThroughIt() {
         let model = PreviewData.model(isSyncOn: false)
-        model.choose(airPods)
-        #expect(model.isActive(airPods))
-        #expect(!model.isActive(klipsch))
-        #expect(!model.isSelected(airPods))
-    }
-
-    @Test func aHiddenSpeakerLeavesTheListAndTheGroup() {
-        let model = PreviewData.model()
-        model.devices.setHidden(true, for: klipsch)
-        #expect(model.activeOutputs == [speakers])
-        #expect(!model.devices.listedOutputs.contains(klipsch))
-        #expect(!model.devices.routableOutputs.contains(klipsch))
-        model.devices.showsHiddenOutputs = true
-        #expect(model.devices.listedOutputs.contains(klipsch))
-    }
-
-    @Test func showingHiddenSpeakersEndsWhenNoneAreLeft() {
-        let model = PreviewData.model()
-        model.devices.showsHiddenOutputs = true
-        model.devices.setHidden(false, for: PreviewData.display)
-        #expect(model.devices.hiddenOutputCount == 0)
-        #expect(!model.devices.showsHiddenOutputs)
+        model.rooms.choose(airPods)
+        #expect(model.rooms.isActive(airPods))
+        #expect(!model.rooms.isActive(klipsch))
+        #expect(!model.rooms.isSelected(airPods))
     }
 
     @Test func theLeadIsTheWirelessSpeakerElseTheBuiltInOne() {
         let model = PreviewData.model()
-        #expect(model.leadSpeaker == klipsch)
-        model.choose(klipsch)
-        #expect(model.leadSpeaker == speakers)
+        #expect(model.rooms.leadSpeaker == klipsch)
+        model.rooms.choose(klipsch)
+        #expect(model.rooms.leadSpeaker == speakers)
     }
 
     @Test func measurementsTakenWithTodaysLeadLineTheGroupUp() throws {
         var settings = PreviewData.settings
         settings.activeGroup.measuredLeadUID = "klipsch"
         let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, isSyncOn: true, defaultOutputID: klipsch.id)
-        #expect(!model.needsCalibration)
-        #expect(model.measurement(for: klipsch) != nil)
-        #expect(try #require(model.delay(for: klipsch)) == 0.2685 - 0.2496)
-        #expect(model.delay(for: speakers) == 0)
+        #expect(!model.rooms.needsCalibration)
+        #expect(model.rooms.measurement(for: klipsch) != nil)
+        #expect(try #require(model.rooms.delay(for: klipsch)) == 0.2685 - 0.2496)
+        #expect(model.rooms.delay(for: speakers) == 0)
     }
 
     @Test func measurementsTakenWithAnotherLeadAreIgnored() {
         let model = PreviewData.model()
-        #expect(model.needsCalibration)
-        #expect(model.measurement(for: klipsch) == nil)
-        #expect(model.delay(for: klipsch) == 0)
+        #expect(model.rooms.needsCalibration)
+        #expect(model.rooms.measurement(for: klipsch) == nil)
+        #expect(model.rooms.delay(for: klipsch) == 0)
     }
 
     @Test func aNudgeDelaysTheSpeakerAndClearsWhenItReturnsToZero() {
         let model = PreviewData.model()
-        model.nudge(klipsch, by: 0.002)
-        #expect(model.trim(for: klipsch) == 0.002)
-        #expect(model.delay(for: klipsch) == 0.002)
-        model.nudge(klipsch, by: -0.002)
-        #expect(model.group.trims[klipsch.uid] == nil)
+        model.rooms.nudge(klipsch, by: 0.002)
+        #expect(model.rooms.trim(for: klipsch) == 0.002)
+        #expect(model.rooms.delay(for: klipsch) == 0.002)
+        model.rooms.nudge(klipsch, by: -0.002)
+        #expect(model.rooms.group.trims[klipsch.uid] == nil)
     }
 
     @Test func aSpeakerSliderShowsItsOwnVolume() {
         let model = PreviewData.model()
-        #expect(model.volume(for: klipsch) == 0.6)
-        model.setVolume(0.3, for: klipsch)
-        #expect(model.volume(for: klipsch) == 0.3)
+        #expect(model.rooms.volume(for: klipsch) == 0.6)
+        model.rooms.setVolume(0.3, for: klipsch)
+        #expect(model.rooms.volume(for: klipsch) == 0.3)
     }
 
     @Test func withSyncOffOnlyTheMacsOutputHasASlider() {
         let model = PreviewData.model(isSyncOn: false)
-        #expect(model.volume(for: klipsch) == 0.6)
-        #expect(model.volume(for: speakers) == nil)
+        #expect(model.rooms.volume(for: klipsch) == 0.6)
+        #expect(model.rooms.volume(for: speakers) == nil)
+    }
+
+    @Test func aSpeakerWithoutItsOwnVolumeIsSetInKodosMix() {
+        let model = PreviewData.model()
+        let display = PreviewData.display
+        model.devices.setHidden(false, for: display)
+        model.rooms.choose(display)
+        #expect(model.rooms.gains == [display.uid: 1])
+        var changes: [AudioChange] = []
+        model.rooms.changed = { changes.append($0) }
+        model.rooms.setVolume(0.4, for: display)
+        #expect(model.rooms.gains == [display.uid: 0.4])
+        model.rooms.toggleMute(display)
+        #expect(model.rooms.gains == [display.uid: 0])
+        model.rooms.setVolume(0.5, for: display)
+        #expect(model.rooms.gains == [display.uid: 0.5])
+        #expect(changes == [.mix, .mix, .mix])
     }
 
     @Test func movingAMutedSpeakersSliderUnmutesIt() {
         let model = PreviewData.model()
-        model.toggleMute(klipsch)
-        #expect(model.isMuted(klipsch))
-        model.setVolume(0.5, for: klipsch)
-        #expect(!model.isMuted(klipsch))
+        model.rooms.toggleMute(klipsch)
+        #expect(model.rooms.isMuted(klipsch))
+        model.rooms.setVolume(0.5, for: klipsch)
+        #expect(!model.rooms.isMuted(klipsch))
     }
 
     @Test func theMenuBarIconFollowsSyncAndMute() {
         let model = PreviewData.model()
-        #expect(model.menuBarStyle == .filled)
-        model.toggleMute(speakers)
-        model.toggleMute(klipsch)
-        #expect(model.menuBarStyle == .muted)
+        #expect(model.rooms.menuBarStyle == .filled)
+        model.rooms.toggleMute(speakers)
+        model.rooms.toggleMute(klipsch)
+        #expect(model.rooms.menuBarStyle == .muted)
 
         let off = PreviewData.model(isSyncOn: false)
-        #expect(off.menuBarStyle == .outlined)
-        off.toggleMute(klipsch)
-        #expect(off.menuBarStyle == .muted)
+        #expect(off.rooms.menuBarStyle == .outlined)
+        off.rooms.toggleMute(klipsch)
+        #expect(off.rooms.menuBarStyle == .muted)
+    }
+
+    @Test func eachActionTellsTheAudioWhatChanged() {
+        let model = PreviewData.model()
+        var changes: [AudioChange] = []
+        model.rooms.changed = { changes.append($0) }
+
+        model.rooms.nudge(klipsch, by: 0.002)
+        #expect(changes == [.mix])
+        changes = []
+        model.rooms.choose(airPods)
+        #expect(changes == [.engines])
+        changes = []
+        model.rooms.renameGroup(to: "Kitchen")
+        #expect(changes == [.syncState])
+        changes = []
+        model.rooms.selectGroup(model.rooms.groups[1].id)
+        #expect(changes == [.engines, .syncState])
+        changes = []
+        model.rooms.addGroup()
+        #expect(changes == [.engines, .syncState])
+        changes = []
+        model.rooms.deleteGroup()
+        #expect(changes == [.engines, .syncState])
+        changes = []
+        model.rooms.setSyncOn(false)
+        #expect(changes == [.engines, .syncState])
+    }
+
+    @Test func syncThatCannotStartTurnsOffAndSaysWhy() {
+        let model = PreviewData.model()
+        var changes: [AudioChange] = []
+        model.rooms.changed = { changes.append($0) }
+        model.rooms.stopSync(because: "No engine.")
+        #expect(!model.rooms.isSyncEnabled)
+        #expect(model.problems.current == "No engine.")
+        #expect(changes == [.syncState])
+    }
+
+    @Test func aFineTuneReplacesMeasurementsFromAnotherLead() {
+        let model = model(measuredWith: "speakers")
+        var changes: [AudioChange] = []
+        model.rooms.changed = { changes.append($0) }
+        model.rooms.addDrifts(["speakers": 0.001])
+        let fresh = ["speakers": Measurement(latency: 0.27, spread: 0), "klipsch": Measurement(latency: 0.25, spread: 0)]
+        model.rooms.recordCalibration(CalibrationOutcome(measurements: fresh), leadUID: "klipsch")
+        #expect(model.rooms.group.measurements == fresh)
+        #expect(model.rooms.group.measuredLeadUID == "klipsch")
+        #expect(model.rooms.group.drifts.isEmpty)
+        #expect(changes == [.mix, .mix])
+    }
+
+    @Test func aFineTuneWithTheSameLeadKeepsOtherSpeakersButDropsUnsteadyOnes() {
+        let model = model(measuredWith: "klipsch")
+        let klipschNow = Measurement(latency: 0.25, spread: 0)
+        model.rooms.recordCalibration(CalibrationOutcome(measurements: ["klipsch": klipschNow], unsteady: ["speakers"]), leadUID: "klipsch")
+        #expect(model.rooms.group.measurements == ["klipsch": klipschNow, "airpodsmax": Self.oldMeasurement])
+    }
+
+    private static let oldMeasurement = Measurement(latency: 0.3, spread: 0)
+
+    /// The preview group, measured with `lead`, with an extra old measurement for a speaker
+    /// that isn't in it any more.
+    private func model(measuredWith lead: String) -> KodoModel {
+        var settings = PreviewData.settings
+        settings.activeGroup.measuredLeadUID = lead
+        settings.activeGroup.measurements["airpodsmax"] = Self.oldMeasurement
+        return KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, isSyncOn: true, defaultOutputID: klipsch.id)
+    }
+
+    @Test func everyDriftKeepInSyncHearsAddsUp() {
+        let model = PreviewData.model()
+        model.rooms.addDrifts(["klipsch": 0.001])
+        model.rooms.addDrifts(["klipsch": 0.002])
+        #expect(model.rooms.delay(for: klipsch) == 0.001 + 0.002)
     }
 }

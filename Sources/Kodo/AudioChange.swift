@@ -1,4 +1,4 @@
-/// What an action changed that the running audio has to catch up with.
+/// What an action changed that the rest of Kodo has to catch up with.
 enum AudioChange {
     /// Which engines run, which speakers they play, or which apps they capture.
     case engines

@@ -4,23 +4,52 @@ import Testing
 @MainActor
 @Suite(.timeLimit(.minutes(1)))
 struct SettingsTests {
-    private let defaults = UserDefaults(suiteName: "SettingsTests.\(UUID().uuidString)")!
-
     @Test func aMeasurementSavedWithItsOldStrengthStillLoads() throws {
         let saved = #"{"groups":[{"name":"Desk","outputs":["klipsch"],"measurements":{"klipsch":{"latency":0.25,"spread":0.001,"strength":0.4}}}]}"#
         let settings = try JSONDecoder().decode(KodoSettings.self, from: Data(saved.utf8))
         #expect(settings.activeGroup.measurements["klipsch"] == Measurement(latency: 0.25, spread: 0.001))
     }
 
-    @Test func aChangeIsWrittenOnceItHasBeenStillForAMoment() async throws {
-        let store = SettingsStore(defaults: defaults)
-        store.settings.keepsInSync = true
-        #expect(!KodoSettings.load(from: defaults).keepsInSync)
-        try await Task.sleep(for: .milliseconds(800))
-        #expect(KodoSettings.load(from: defaults).keepsInSync)
+    @Test func aNewLaunchDropsWildFineTunesAndUntouchedFullVolumeApps() throws {
+        let suiteName = "KodoTests.aNewLaunchDropsWildFineTunesAndUntouchedFullVolumeApps"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var settings = KodoSettings()
+        settings.activeGroup.measurements = [
+            "steady": Measurement(latency: 0.25, spread: KodoSettings.trustedSpread),
+            "wild": Measurement(latency: 0.25, spread: 0.02),
+        ]
+        settings.appVolumes = ["Untouched": 1, "Quiet": 0.4, "Muted": 1, "Routed": 1]
+        settings.mutedApps = ["Muted"]
+        settings.appRoutes = ["Routed": "klipsch"]
+        settings.save(to: defaults)
+        let loaded = SettingsStore(defaults: defaults).settings
+        #expect(Set(loaded.activeGroup.measurements.keys) == ["steady"])
+        #expect(Set(loaded.appVolumes.keys) == ["Quiet", "Muted", "Routed"])
     }
 
-    @Test func savingNowWritesAtOnce() {
+    @Test func changesAreWrittenOnceTheyHaveBeenStillForAMoment() async throws {
+        let suiteName = "KodoTests.changesAreWrittenOnceTheyHaveBeenStillForAMoment"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = SettingsStore(defaults: defaults)
+        store.settings.keepsInSync = true
+        store.settings.syncEnabled = true
+        #expect(!KodoSettings.load(from: defaults).keepsInSync)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while !KodoSettings.load(from: defaults).keepsInSync, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        let saved = KodoSettings.load(from: defaults)
+        #expect(saved.keepsInSync)
+        #expect(saved.syncEnabled)
+    }
+
+    @Test func savingNowWritesAtOnce() throws {
+        let suiteName = "KodoTests.savingNowWritesAtOnce"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SettingsStore(defaults: defaults)
         store.settings.keepsInSync = true
         store.saveNow()

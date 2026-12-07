@@ -10,7 +10,7 @@ struct SpeakersCard: View {
             ForEach(model.devices.listedOutputs) { output in
                 DeviceRow(model: model, output: output)
             }
-            if model.isSyncOn {
+            if model.rooms.isSyncOn {
                 Divider()
                 CalibrateRow(model: model)
             }

@@ -8,8 +8,8 @@ struct GroupMenu: View {
 
     var body: some View {
         Menu {
-            Picker("Group", selection: Binding(get: { model.group.id }, set: { model.selectGroup($0) })) {
-                ForEach(model.groups) { group in
+            Picker("Group", selection: Binding(get: { model.rooms.group.id }, set: { model.rooms.selectGroup($0) })) {
+                ForEach(model.rooms.groups) { group in
                     Text(group.name)
                         .tag(group.id)
                 }
@@ -19,17 +19,17 @@ struct GroupMenu: View {
             Divider()
             Button("New Group", systemImage: "plus", action: addGroup)
             Button("Rename…", systemImage: "pencil", action: startRenaming)
-            Button("Delete \(model.group.name)", systemImage: "trash", role: .destructive, action: deleteGroup)
-                .disabled(model.groups.count < 2)
+            Button("Delete \(model.rooms.group.name)", systemImage: "trash", role: .destructive, action: deleteGroup)
+                .disabled(model.rooms.groups.count < 2)
         } label: {
             HStack(spacing: 2) {
-                Text(model.group.name)
+                Text(model.rooms.group.name)
                 Image(systemName: "chevron.down")
                     .imageScale(.small)
                     .accessibilityHidden(true)
             }
         }
-        .accessibilityLabel("Speaker group: \(model.group.name)")
+        .accessibilityLabel("Speaker group: \(model.rooms.group.name)")
         .menuIndicator(.hidden)
         .menuStyle(.button)
         .buttonStyle(.plain)
@@ -38,13 +38,13 @@ struct GroupMenu: View {
         .foregroundStyle(.secondary)
         .help("Switch between saved groups of speakers")
         .popover(isPresented: $isRenaming, arrowEdge: .bottom) {
-            RenameGroupForm(name: model.group.name, rename: rename)
+            RenameGroupForm(name: model.rooms.group.name, rename: rename)
         }
     }
 
     private func addGroup() {
         withAnimation(Design.animation) {
-            model.addGroup()
+            model.rooms.addGroup()
         }
         isRenaming = true
     }
@@ -55,12 +55,12 @@ struct GroupMenu: View {
 
     private func deleteGroup() {
         withAnimation(Design.animation) {
-            model.deleteGroup()
+            model.rooms.deleteGroup()
         }
     }
 
     private func rename(_ name: String) {
-        model.renameGroup(to: name)
+        model.rooms.renameGroup(to: name)
         isRenaming = false
     }
 }

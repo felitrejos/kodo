@@ -1,39 +1,11 @@
 import CoreAudio
 
-/// Each group speaker's volume as a share of the Mac output's, so the volume keys can move
-/// the whole group without changing its balance.
-struct VolumeBalance {
-    typealias Level = (id: AudioObjectID, volume: Float)
-
-    private(set) var shares: [AudioObjectID: Float] = [:]
-
-    /// Notes each speaker's volume next to the Mac output's `level`. A silent output keeps the
-    /// balance it had.
-    mutating func remember(level: Float, volumes: [Level]) {
-        guard level > 0.001 else {
-            return
-        }
-        shares = Dictionary(uniqueKeysWithValues: volumes.map { ($0.id, $0.volume / level) })
-    }
-
-    /// The volumes that keep every speaker's share as the Mac output moves from `previous` to
-    /// `level`. A speaker that joined since the balance was noted takes its share from now.
-    mutating func follow(from previous: Float, to level: Float, volumes: [Level]) -> [Level] {
-        volumes.map { speaker in
-            let share = shares[speaker.id] ?? (previous > 0.001 ? speaker.volume / previous : 1)
-            shares[speaker.id] = share
-            return (speaker.id, min(max(share * level, 0), 1))
-        }
-    }
-}
-
 /// The volume keys and Control Center change only the Mac's output. While Sync plays, Kodo
 /// carries the same change over to every other speaker in the group, keeping their balance,
 /// so the keys turn the whole group up and down.
 @MainActor
 final class VolumeKeys {
     private let devices: Devices
-    private let isPreview: Bool
     private var balance = VolumeBalance()
     /// The Mac output's last known volume and mute, to tell the volume keys apart from
     /// Kodo's own changes.
@@ -42,9 +14,8 @@ final class VolumeKeys {
     /// Takes the Mac output's settled level as the new balance once Kodo's writes stop echoing.
     private var settleTask: Task<Void, Never>?
 
-    init(devices: Devices, isPreview: Bool) {
+    init(devices: Devices) {
         self.devices = devices
-        self.isPreview = isPreview
     }
 
     /// Notes how loud each group speaker is next to the Mac's output, the balance the volume
@@ -64,7 +35,7 @@ final class VolumeKeys {
     /// Takes in the Mac output's current level, and while Sync plays `group`, carries a change
     /// over to the group's other speakers.
     func follow(group: [AudioDevice]?) {
-        guard !isPreview, settleTask == nil, let output = devices.defaultOutput, !devices.isSettling(output.id) else {
+        guard settleTask == nil, let output = devices.defaultOutput, !devices.isSettling(output.id) else {
             return
         }
         let volume = output.hardwareVolume
@@ -74,7 +45,7 @@ final class VolumeKeys {
             followedMute = muted
         }
         // The menu bar icon and the output's slider show these, and with the menu closed
-        // this listener is what keeps them current.
+        // following the output's level is what keeps them current.
         devices.note(volume: volume, muted: muted, of: output.id)
         guard let group, let volume, let previous = followedVolume else {
             return
