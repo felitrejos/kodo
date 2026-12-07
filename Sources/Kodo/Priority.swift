@@ -45,6 +45,10 @@ final class Priority {
         store.settings[keyPath: kind.setting].setNeverUse(neverUse, for: uid)
     }
 
+    func forget(_ uid: String, in kind: Kind) {
+        store.settings[keyPath: kind.setting].forget(uid)
+    }
+
     /// Adds the devices connected now to the bottom of their lists, and keeps the names of
     /// the ones already there current. Speakers you hid stay out, since Kodo leaves them alone.
     func learnDevices() {

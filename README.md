@@ -66,6 +66,14 @@ menu bar drum wears a small crossed-out mic. A mic with no mute switch of its
 own, like an iPhone's, can't be muted, and Kodo tells you so. Set a shortcut in
 Settings to mute and unmute from any app.
 
+**Your devices, in your order.** In Settings, drag your speakers and mics into
+the order you like and turn on Switch Automatically. When a device connects or
+leaves, Kodo switches to the highest one there, so the mic stays on your Mac
+when AirPods connect, or the monitor never plays. Kodo remembers devices that
+aren't connected, so they keep their place. Mark one Never Use to keep it out.
+Whatever you pick yourself stays until the next device comes or goes. While
+Speaker Sync is on, Kodo leaves the Mac's output alone.
+
 **Right in Control Center.** Add Kodo to your Mac's Sound output list and it
 sits next to your other speakers: pick Kodo to play the group, pick anything
 else to go back. Its volume slider turns the whole group up and down. There's

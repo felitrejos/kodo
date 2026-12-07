@@ -1,14 +1,16 @@
 import SwiftUI
 
-/// Kodo's Settings window: what it does at login, the mic's shortcut, what you hid, and its
-/// entry in the Sound menu.
+/// Kodo's Settings window: what it does at login, your speaker and mic order, the mic's
+/// shortcut, what you hid, and its entry in the Sound menu.
 struct SettingsView: View {
     let model: KodoModel
 
     var body: some View {
         Form {
             Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
+            PrioritySection(kind: .outputs, priority: model.priority, connected: model.devices.outputs)
             microphoneSection
+            PrioritySection(kind: .inputs, priority: model.priority, connected: model.devices.inputs)
             hiddenSection
             soundMenuSection
             if let problem = model.problems.current {
@@ -17,6 +19,7 @@ struct SettingsView: View {
         }
         .formStyle(.grouped)
         .frame(width: 440)
+        .frame(maxHeight: 640)
         .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -96,5 +99,8 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView(model: PreviewData.model(kodoOutputStatus: .installed, hiddenApps: ["Zoom"]))
+    let model = PreviewData.model(kodoOutputStatus: .installed, hiddenApps: ["Zoom"])
+    model.priority.learnDevices()
+    model.priority.setOn(true, for: .outputs)
+    return SettingsView(model: model)
 }

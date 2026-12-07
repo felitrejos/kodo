@@ -30,6 +30,10 @@ struct Snapshots {
         for scheme in [ColorScheme.light, .dark] {
             let model = PreviewData.model(kodoOutputStatus: .notInstalled, hiddenApps: ["Zoom"])
             model.setMuteShortcut(Shortcut(event: try keyEvent("m", code: UInt16(kVK_ANSI_M), modifiers: [.control, .option])))
+            model.priority.learnDevices()
+            model.priority.setOn(true, for: .outputs)
+            model.priority.setOn(true, for: .inputs)
+            model.priority.setNeverUse(true, for: PreviewData.airPodsMax.uid, in: .outputs)
             let host = NSHostingView(rootView: SettingsView(model: model))
             let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)

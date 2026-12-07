@@ -66,6 +66,7 @@ One focus, so the icon earns its place every day:
    - Covers a top request: stop AirPods from taking over the mic.
    - Done in step 8's first series: the panel's mic row with its input menu, a mute that follows the Mac to each mic, the apps recording, the icon's badge and a shortcut. A mic with no mute switch of its own, like an iPhone's, can't be muted. Kodo can't tell whether another app already uses a shortcut, because macOS accepts the same one from every app.
 2. **Device priority.** "Prefer AirPods when connected, never use the monitor." A whole set of single-purpose apps exists for this (SoundAnchor, AudioWrangler, MicGuard).
+   - Done in step 8's second series: a list each for speakers and mics in Settings, off until you turn it on, that remembers every device seen. Kodo switches only when a device connects or leaves, so a pick you make yourself stays, and it leaves the output alone while Sync is on. When Sync turns off, the Mac goes to your highest speaker.
 3. **Scenes.** A saved room, app volumes and routes, plus the mic. Switch by hand, when a device connects, or with a Focus filter. App Intents give Shortcuts support for free.
 4. **Volume for HDMI and DisplayPort outputs.** Software volume for monitors that have none. It works through the taps Kodo already makes.
 5. **Control Center controls.** Mic mute and scene, next to the existing Sync toggle.
