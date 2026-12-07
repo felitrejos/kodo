@@ -3,7 +3,8 @@ import SwiftUI
 import Testing
 
 /// Pictures of the panel for a person to look at, written to the folder in `SNAPSHOTS`
-/// (`TEST_RUNNER_SNAPSHOTS` through xcodebuild). Nothing is compared.
+/// (`TEST_RUNNER_SNAPSHOTS` through xcodebuild). Nothing is compared. `menu-sync-*` and
+/// `menu-output-*` are the README's, in `assets/screenshots`.
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["SNAPSHOTS"] != nil))
 struct Snapshots {
@@ -11,8 +12,8 @@ struct Snapshots {
     @Test func panel() async throws {
         for scheme in [ColorScheme.light, .dark] {
             let suffix = scheme == .light ? "light" : "dark"
-            try await shot("sync-on-\(suffix)", PreviewData.model(), scheme)
-            try await shot("sync-off-\(suffix)", PreviewData.model(isSyncOn: false), scheme)
+            try await shot("menu-sync-\(suffix)", PreviewData.model(), scheme)
+            try await shot("menu-output-\(suffix)", PreviewData.model(isSyncOn: false), scheme)
             try await shot("no-apps-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: PreviewData.settings, isSyncOn: true, defaultOutputID: PreviewData.klipsch.id, kodoOutputStatus: .unavailable), scheme)
             try await shot("increase-contrast-\(suffix)", PreviewData.model(), scheme) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
             try await shot("highlight-\(suffix)", PreviewData.model(), scheme, downs: 1)
@@ -46,10 +47,8 @@ struct Snapshots {
         let host = NSHostingView(rootView: PanelView(height: Design.maxPanelHeight) { root })
         let window = Panel()
         window.setContentSize(host.fittingSize)
-        window.isOpaque = true
         window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1)
         window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
-        window.backgroundColor = scheme == .light ? NSColor(white: 0.55, alpha: 1) : NSColor(white: 0.08, alpha: 1)
         window.contentView = host
         window.orderFrontRegardless()
         window.makeKey()

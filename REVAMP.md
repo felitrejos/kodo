@@ -121,14 +121,13 @@ What they share, and what Kodo takes from it:
 
 Their marks are other studios' work, so Kodo's is original and only shares the style. Chosen: **Barrel in slices** (`assets/brand/recipe.json`): the barrel's bulging sides from two overlapping circles, flat top and bottom, five 2-unit cuts on a 48 grid. Wordmark in Space Grotesk 600. Palette: ink #16121f, paper #f6f1ec, coral accent #ff6a4d. Deliverables:
 - **The app icon**, made in Icon Composer: the white sliced drum on a grainy dark-to-coral gradient, with light, dark and tinted variants.
-- **The menu bar glyph**: the same sliced drum as a custom template symbol set, like Magi's `orbit`. States: playing, room in sync. Nothing animates in the bar.
+- **The menu bar glyph**: the same sliced drum as a custom symbol, like Magi's `orbit`. Solid while Sync plays, dimmed when it doesn't, slashed when muted. Nothing animates in the bar.
 - **A new README and screenshots** once the panel is in place.
 
-Every place the old drum appears, all replaced by the sliced barrel:
-- `Sources/Kodo/Views/MenuBarIcon.swift`: the menu bar glyph drawn in code, in three styles (filled, outlined, muted). It becomes the custom symbol set.
-- `Resources/AppIcon.icns`: the app icon, which `scripts/build-app.sh` also copies onto the Sound-menu driver. It becomes the Icon Composer icon.
-- `Controls/Assets.xcassets/taiko.symbolset`: the Control Center Speaker Sync glyph.
-- `README.md`: `assets/logo.png` at the top, and the "little taiko drum" wording.
+Where the sliced barrel now lives, replacing the old drum everywhere:
+- `Resources/Symbols.xcassets`: the `kodo` and `kodo.slash` symbols, shared by the menu bar glyph (`MenuBarIcon`) and the Control Center Speaker Sync control.
+- `Resources/AppIcon.icon`: the Icon Composer app icon. The build turns it into `Assets.car` and `AppIcon.icns` in both the app and the Sound-menu driver, which hands the icns to the Sound list.
+- `README.md`: `assets/icon.png`, exported from the icon, and screenshots that `Snapshots.panel()` writes.
 
 ## Engineering plan
 
@@ -170,7 +169,7 @@ Each step is a commit or a small series, merged only on your yes.
 6. **The new panel.** Rows as sketched above, the keyboard model, and the accessibility checks Magi runs (Increase Contrast, Reduce Motion, Reduce Transparency).
 7. **Cuts and merges** from the table above.
 8. **Dropped.** The microphone section, device priority and scenes, with their Control Center controls, were built, then removed at your request.
-9. **Identity:** glyph, app icon, README, screenshots.
+9. **Identity**, done: glyph, app icon, README, screenshots.
 
 **Verification for every step:**
 - `xcodebuild test`.

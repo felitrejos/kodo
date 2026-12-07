@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="Kodo logo: a smiling taiko drum with crossed drumsticks" width="160">
+  <img src="assets/icon.png" alt="Kodo's app icon: a white drum cut into six slices on a dark-to-coral gradient" width="160">
 </p>
 
 <h1 align="center">Kodo</h1>
@@ -22,7 +22,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/menu-sync-dark.png">
-    <img src="assets/screenshots/menu-sync-light.png" alt="Kodo's menu: Speaker Sync on with the Living Room group playing the MacBook speakers and a Bluetooth speaker together, and volume sliders for Dia, Discord, Music boosted, and Zoom sent to AirPods" width="340">
+    <img src="assets/screenshots/menu-sync-light.png" alt="Kodo's menu: Speaker Sync on, playing the MacBook speakers and a Bluetooth speaker together, with a volume for each speaker and for Dia, Discord, Music and Zoom, which plays on AirPods Pro" width="340">
   </picture>
 </p>
 
@@ -62,7 +62,7 @@ music keeps playing on the speakers.
 **Right in Control Center.** Add Kodo to your Mac's Sound output list and it
 sits next to your other speakers: pick Kodo to play the group, pick anything
 else to go back. Its volume slider turns the whole group up and down. There's
-also a Speaker Sync control, with the taiko drum, that you can add to Control
+also a Speaker Sync control, with Kodo's drum, that you can add to Control
 Center or the menu bar through Edit Controls.
 
 **Switch outputs in a click.** With Speaker Sync off, the speaker list works
@@ -77,20 +77,15 @@ slider and mute in the menu, and with Speaker Sync on, the volume keys too.
 it's connected, its sample rate and format, and how Kodo keeps it in step. If a
 speaker keeps cutting out, Kodo says so and suggests what to try.
 
-**Stays out of the way.** Kodo lives in the menu bar as a little taiko drum
-that shows at a glance whether Sync is on. Right-click the apps and devices you
-never want to see to hide them; Settings brings them back. Kodo remembers
-everything between launches.
+**Stays out of the way.** Kodo lives in the menu bar as a drum cut into
+slices: solid while Sync plays, dimmed when it doesn't, and slashed when muted.
+Right-click the apps and devices you never want to see to hide them; Settings
+brings them back. Kodo remembers everything between launches.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/menu-output-dark.png">
     <img src="assets/screenshots/menu-output-light.png" alt="Kodo with Speaker Sync off, playing through a Bluetooth speaker, with per-app volumes below" width="340">
-  </picture>
-  &nbsp;
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/inspector-dark.png">
-    <img src="assets/screenshots/inspector-light.png" alt="The device inspector for a Bluetooth speaker, showing its connection, sample rate, format, channels, driver latency, and that it waits 19 ms to line up" width="280">
   </picture>
 </p>
 
@@ -107,7 +102,7 @@ Kodo needs macOS 26 or later.
 
 ## Getting started
 
-1. Click the speaker icon in your menu bar.
+1. Click Kodo's drum in your menu bar.
 2. Drag an app's slider to set its volume, or click the speaker inside it to
    mute it.
 3. To play through several speakers, turn on **Speaker Sync** and click each
