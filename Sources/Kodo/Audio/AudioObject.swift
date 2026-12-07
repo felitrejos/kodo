@@ -36,11 +36,6 @@ extension AudioObjectID {
         AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
     }
 
-    func hasProperty(_ selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal) -> Bool {
-        var address = Self.address(selector, scope: scope)
-        return AudioObjectHasProperty(self, &address)
-    }
-
     func read<Value: BitwiseCopyable>(
         _ selector: AudioObjectPropertySelector,
         scope: AudioObjectPropertyScope = kAudioObjectPropertyScopeGlobal,

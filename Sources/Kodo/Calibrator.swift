@@ -8,7 +8,6 @@ struct Measurement: Codable, Equatable {
     var latency: Double
     /// Disagreement between runs, in seconds. A large spread means the room or mic was noisy.
     var spread: Double
-    var strength: Float
 }
 
 /// What a fine-tune found for each speaker.
@@ -53,7 +52,6 @@ struct Calibrator {
         try await Task.sleep(for: .milliseconds(600))
 
         var latencies: [String: [Double]] = [:]
-        var strengths: [String: [Float]] = [:]
         var step = 0
         for _ in 0..<Self.runs {
             for output in engine.outputs {
@@ -69,7 +67,6 @@ struct Calibrator {
                     continue
                 }
                 latencies[output.uid, default: []].append(Double(arrival.frame) / recorder.sampleRate)
-                strengths[output.uid, default: []].append(arrival.strength)
 
                 // A short pause so this chirp's echoes die down before the next one.
                 try await Task.sleep(for: .milliseconds(150))
@@ -86,8 +83,7 @@ struct Calibrator {
                 outcome.unsteady.append(output.uid)
                 continue
             }
-            let strength = strengths[output.uid, default: []].max() ?? 0
-            outcome.measurements[output.uid] = Measurement(latency: agreed.value, spread: agreed.spread, strength: strength)
+            outcome.measurements[output.uid] = Measurement(latency: agreed.value, spread: agreed.spread)
         }
         return outcome
     }

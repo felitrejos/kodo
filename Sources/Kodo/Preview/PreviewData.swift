@@ -25,8 +25,8 @@ enum PreviewData {
         var livingRoom = SpeakerGroup(name: "Living Room")
         livingRoom.outputs = ["speakers", "klipsch"]
         livingRoom.measurements = [
-            "speakers": Measurement(latency: 0.2685, spread: 0, strength: 0.37),
-            "klipsch": Measurement(latency: 0.2496, spread: 0.0002, strength: 0.21),
+            "speakers": Measurement(latency: 0.2685, spread: 0),
+            "klipsch": Measurement(latency: 0.2496, spread: 0.0002),
         ]
         livingRoom.volumes = ["speakers": 0.7, "klipsch": 1]
         livingRoom.calibratedAt = .now.addingTimeInterval(-2 * 86_400)

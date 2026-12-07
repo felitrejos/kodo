@@ -123,7 +123,6 @@ final class KodoModel {
     private static let releaseDelay: Duration = .seconds(2)
     /// Saved measurements whose runs disagreed by more than this are dropped at launch.
     private static let trustedSpread = 0.005
-    @ObservationIgnored private var listeners: [(AudioObjectPropertyAddress, AudioObjectPropertyListenerBlock)] = []
     /// Watches on the devices engines play through, and how each looked when its engine
     /// started.
     @ObservationIgnored private var deviceWatches: [AudioObjectID: (state: DeviceState, block: AudioObjectPropertyListenerBlock)] = [:]
@@ -805,10 +804,6 @@ final class KodoModel {
         settings.activeGroup.trims[output.uid] = abs(trim) < 0.0005 ? nil : trim
     }
 
-    func resetTrim(for output: AudioDevice) {
-        settings.activeGroup.trims[output.uid] = nil
-    }
-
     func setHidden(_ hidden: Bool, for output: AudioDevice) {
         if hidden {
             settings.hiddenOutputs.insert(output.uid)
@@ -1418,7 +1413,6 @@ final class KodoModel {
                     self?.devicesChanged()
                 }
             }
-            listeners.append((address, listener))
             AudioObjectAddPropertyListenerBlock(.system, &address, .main, listener)
         }
         // An app opening a new audio process, like a browser starting a tab's helper.
@@ -1428,7 +1422,6 @@ final class KodoModel {
                 self?.appsMayHaveChanged()
             }
         }
-        listeners.append((address, listener))
         AudioObjectAddPropertyListenerBlock(.system, &address, .main, listener)
     }
 

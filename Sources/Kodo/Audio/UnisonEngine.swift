@@ -185,14 +185,6 @@ final class UnisonEngine {
         )
     }
 
-    var diagnostics: (cycles: Int, inputStreams: [Int], outputStreams: [Int]) {
-        (
-            state.cycles.load(ordering: .relaxed),
-            aggregateID.streamChannelCounts(scope: kAudioObjectPropertyScopeInput),
-            aggregateID.streamChannelCounts(scope: kAudioObjectPropertyScopeOutput)
-        )
-    }
-
     /// Swaps the taps while playing, so adjusting one app never interrupts the delay buffers.
     /// The renderer's inputs follow this order.
     func setTaps(_ taps: [SystemAudioTap]) throws {
