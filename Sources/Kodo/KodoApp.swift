@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 @main
@@ -50,11 +51,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBar: MenuBarController?
     private var muteHotKey: MuteHotKey?
 
+    /// Shortcuts can launch Kodo to apply a scene, so its intents find the model from the start.
+    override init() {
+        super.init()
+        let model = model
+        AppDependencyManager.shared.add(dependency: model)
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        followScenesInShortcuts()
         menuBar = MenuBarController(model: model)
         muteHotKey = MuteHotKey(model: model)
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
         SoundMenuPrompt.askIfNeeded(model.soundMenu)
+    }
+
+    /// Spotlight and Siri offer Apply Scene once for each scene, so they hear of every
+    /// scene saved, renamed or deleted.
+    private func followScenesInShortcuts() {
+        Task { [model] in
+            var known: [SavedScene]?
+            for await scenes in Observations({ model.scenes.scenes }) where scenes != known {
+                KodoShortcuts.updateAppShortcutParameters()
+                known = scenes
+            }
+        }
     }
 
     /// The Speaker Sync control in Control Center switches Sync with a `kodo://` link.

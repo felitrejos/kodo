@@ -78,8 +78,9 @@ Speaker Sync is on, Kodo leaves the Mac's output alone.
 group, Zoom on your AirPods, music at 30%, the MacBook mic. Then choose Scenes ▸
 Save Current Setup… in the icon's right-click menu. Kodo saves the group and
 whether Sync is on, the volume, mute and speaker of every app in the list, and the mic and its
-mute. Pick the scene from the same menu to go back to it in one go. Apps you open
-later keep their own volume.
+mute. Pick the scene from the same menu to go back to it in one go, or run
+Apply Scene from Shortcuts, Spotlight or Siri ("Apply Work in Kodo"). Apps you
+open later keep their own volume.
 
 **Right in Control Center.** Add Kodo to your Mac's Sound output list and it
 sits next to your other speakers: pick Kodo to play the group, pick anything

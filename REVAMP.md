@@ -68,6 +68,7 @@ One focus, so the icon earns its place every day:
 2. **Device priority.** "Prefer AirPods when connected, never use the monitor." A whole set of single-purpose apps exists for this (SoundAnchor, AudioWrangler, MicGuard).
    - Done in step 8's second series: a list each for speakers and mics in Settings, off until you turn it on, that remembers every device seen. Kodo switches only when a device connects or leaves, so a pick you make yourself stays, and it leaves the output alone while Sync is on. When Sync turns off, the Mac goes to your highest speaker.
 3. **Scenes.** A saved room, app volumes and routes, plus the mic. Switch by hand, when a device connects, or with a Focus filter. App Intents give Shortcuts support for free.
+   - Done in step 8's third series: the right-click Scenes menu to save, apply and delete, and an Apply Scene action for Shortcuts, Spotlight and Siri. A scene sets only the apps it saved, so apps opened later keep their volume. Left out for now: switching on a device connecting, which device priority covers, and a Focus filter.
 4. **Volume for HDMI and DisplayPort outputs.** Software volume for monitors that have none. It works through the taps Kodo already makes.
 5. **Control Center controls.** Mic mute and scene, next to the existing Sync toggle.
 
