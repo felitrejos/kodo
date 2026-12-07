@@ -103,16 +103,6 @@ final class Rooms {
         group.measuredLeadUID == leadSpeaker?.uid ? group.measurements : [:]
     }
 
-    /// Kodo's own level for each playing speaker that has no volume of its own. The others
-    /// play at full level and their own volume does the rest.
-    var gains: [String: Float] {
-        var gains: [String: Float] = [:]
-        for output in activeOutputs where devices.hardwareVolumes[output.id] == nil {
-            gains[output.uid] = group.mutedOutputs.contains(output.uid) ? 0 : group.volumes[output.uid] ?? 1
-        }
-        return gains
-    }
-
     /// How long each playing speaker waits so the group sounds as one.
     var delays: [String: Double] {
         let active = activeOutputs
@@ -145,22 +135,13 @@ final class Rooms {
 
     /// The slider value for a speaker row: the speaker's own volume, like Control Center,
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
-    /// volume of its own uses Kodo's level, and only in Sync. Nil when the row has no slider.
+    /// volume of its own uses Kodo's. Nil when the row has no slider.
     func volume(for output: AudioDevice) -> Float? {
-        guard isActive(output) else {
-            return nil
-        }
-        if let volume = devices.hardwareVolumes[output.id] {
-            return volume
-        }
-        return isSyncOn ? group.volumes[output.uid] ?? 1 : nil
+        isActive(output) ? devices.volume(of: output) : nil
     }
 
     func isMuted(_ output: AudioDevice) -> Bool {
-        if let muted = devices.hardwareMutes[output.id] {
-            return muted
-        }
-        return isSyncOn && group.mutedOutputs.contains(output.uid)
+        devices.isMuted(output)
     }
 
     // MARK: - Groups
@@ -254,16 +235,10 @@ final class Rooms {
     }
 
     func setVolume(_ volume: Float, for output: AudioDevice) {
-        guard devices.hardwareVolumes[output.id] != nil else {
-            store.settings.activeGroup.volumes[output.uid] = volume
-            store.settings.activeGroup.mutedOutputs.remove(output.uid)
-            changed(.mix)
-            return
-        }
         // Reaching for the slider means you want to hear it.
-        if devices.hardwareMutes[output.id] == true {
+        if devices.isMuted(output) {
             volumeKeys.setMute(false, for: output)
-        } else if devices.hardwareVolumes[output.id] == volume {
+        } else if devices.volume(of: output) == volume {
             return
         }
         devices.writeVolume(volume, to: output)
@@ -279,14 +254,7 @@ final class Rooms {
     }
 
     func toggleMute(_ output: AudioDevice) {
-        guard let muted = devices.hardwareMutes[output.id] else {
-            if store.settings.activeGroup.mutedOutputs.remove(output.uid) == nil {
-                store.settings.activeGroup.mutedOutputs.insert(output.uid)
-            }
-            changed(.mix)
-            return
-        }
-        volumeKeys.setMute(!muted, for: output)
+        volumeKeys.setMute(!devices.isMuted(output), for: output)
     }
 
     // MARK: - Alignment

@@ -14,6 +14,10 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     let transport: Transport
     let outputChannels: Int
     let inputChannels: Int
+    /// Whether Core Audio can set the device's volume and mute. Most HDMI and DisplayPort
+    /// monitors have neither, so Kodo sets them itself.
+    let hasOwnVolume: Bool
+    let hasOwnMute: Bool
 
     var isOutput: Bool { outputChannels > 0 }
     var isWireless: Bool { transport == .bluetooth || transport == .airPlay }
@@ -47,13 +51,18 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         }
     }
 
-    init(id: AudioObjectID, uid: String, name: String, transport: Transport, outputChannels: Int, inputChannels: Int) {
+    init(
+        id: AudioObjectID, uid: String, name: String, transport: Transport, outputChannels: Int, inputChannels: Int,
+        hasOwnVolume: Bool = true, hasOwnMute: Bool = true
+    ) {
         self.id = id
         self.uid = uid
         self.name = name
         self.transport = transport
         self.outputChannels = outputChannels
         self.inputChannels = inputChannels
+        self.hasOwnVolume = hasOwnVolume
+        self.hasOwnMute = hasOwnMute
     }
 
     init?(id: AudioObjectID) {
@@ -75,6 +84,8 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         self.name = name
         outputChannels = id.streamChannelCounts(scope: kAudioObjectPropertyScopeOutput).reduce(0, +)
         inputChannels = id.streamChannelCounts(scope: kAudioObjectPropertyScopeInput).reduce(0, +)
+        hasOwnVolume = id.canSet(Self.volumeAddress)
+        hasOwnMute = id.canSet(Self.muteAddress)
         transport = switch transportType {
         case kAudioDeviceTransportTypeBuiltIn: .builtIn
         case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: .bluetooth

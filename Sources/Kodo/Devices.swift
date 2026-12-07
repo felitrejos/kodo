@@ -3,7 +3,7 @@ import CoreAudio
 import Observation
 
 /// The Mac's outputs as Core Audio reports them, which one the Mac plays to, and each one's
-/// own volume and mute.
+/// volume and mute: its own, or Kodo's for a speaker that has none.
 @MainActor
 @Observable
 final class Devices {
@@ -20,7 +20,8 @@ final class Devices {
     private let store: SettingsStore
     /// Fixed sample outputs, whose IDs mean nothing to Core Audio.
     private let isPreview: Bool
-    /// Told when hiding or showing a speaker changes what the engines play.
+    /// Told when hiding or showing a speaker, or Kodo's volume for one, changes what the
+    /// engines play.
     @ObservationIgnored var changed: (AudioChange) -> Void = { _ in }
     @ObservationIgnored private var reportedLatencies: [AudioObjectID: Double] = [:]
     /// When Kodo last set each speaker's volume. A Bluetooth speaker reports a fast drag back
@@ -37,6 +38,7 @@ final class Devices {
     @ObservationIgnored private var watchesEveryLevel = false
     /// A speaker's level to read again once it stops echoing Kodo's last change.
     @ObservationIgnored private var settledReads: [AudioObjectID: Task<Void, Never>] = [:]
+    @ObservationIgnored private let releases = Releases()
     @ObservationIgnored private var outputLevelChanged: () -> Void = {}
 
     init(store: SettingsStore) {
@@ -47,15 +49,14 @@ final class Devices {
         levelListeners.changed = { [weak self] in self?.levelChanged(on: $0) }
     }
 
-    /// Fixed outputs for previews and tests, at 60% except displays, which have no volume.
+    /// Fixed outputs for previews and tests, at 60% where they have a volume of their own.
     init(preview outputs: [AudioDevice], defaultOutputID: AudioObjectID?, store: SettingsStore) {
         self.store = store
         isPreview = true
         self.outputs = outputs
         self.defaultOutputID = defaultOutputID
-        let withVolume = outputs.filter { $0.transport != .display }
-        hardwareVolumes = Dictionary(uniqueKeysWithValues: withVolume.map { ($0.id, Float(0.6)) })
-        hardwareMutes = Dictionary(uniqueKeysWithValues: withVolume.map { ($0.id, false) })
+        hardwareVolumes = Dictionary(uniqueKeysWithValues: outputs.filter(\.hasOwnVolume).map { ($0.id, Float(0.6)) })
+        hardwareMutes = Dictionary(uniqueKeysWithValues: outputs.filter(\.hasOwnMute).map { ($0.id, false) })
     }
 
     /// Calls `devicesChanged` when outputs come and go or the Mac's output moves, and
@@ -89,9 +90,14 @@ final class Devices {
         store.settings.hiddenOutputs.contains(output.uid)
     }
 
-    /// Takes a speaker out of the menu, its group and app routes.
+    /// Takes a speaker out of the menu, its group and app routes, and back to full volume
+    /// where Kodo sets it, since there's no slider left to set it with.
     func hide(_ output: AudioDevice) {
-        store.settings.hiddenOutputs.insert(output.uid)
+        var settings = store.settings
+        settings.hiddenOutputs.insert(output.uid)
+        settings.kodoVolumes[output.uid] = nil
+        settings.kodoMutes.remove(output.uid)
+        store.settings = settings
         changed(.engines)
     }
 
@@ -218,7 +224,30 @@ final class Devices {
 
     // MARK: - Volume and mute
 
+    /// The output's own volume, or Kodo's for one without. Nil while its own isn't read yet.
+    func volume(of output: AudioDevice) -> Float? {
+        output.hasOwnVolume ? hardwareVolumes[output.id] : store.settings.kodoVolumes[output.uid] ?? 1
+    }
+
+    func isMuted(_ output: AudioDevice) -> Bool {
+        output.hasOwnMute ? hardwareMutes[output.id] == true : store.settings.kodoMutes.contains(output.uid)
+    }
+
+    /// The gain Kodo plays each speaker it turns up or down itself at, by UID. The others
+    /// play at full level and their own volume does the rest.
+    var kodoGains: [String: Float] {
+        store.settings.kodoVolumes.reduce(into: [:]) { gains, entry in
+            gains[entry.key] = store.settings.kodoMutes.contains(entry.key) ? 0 : entry.value
+        }
+    }
+
     func writeVolume(_ volume: Float, to output: AudioDevice) {
+        guard output.hasOwnVolume else {
+            if volume != self.volume(of: output) {
+                setKodoLevel(of: output) { $0.kodoVolumes[output.uid] = volume }
+            }
+            return
+        }
         hardwareVolumes[output.id] = volume
         guard !isPreview else {
             return
@@ -228,10 +257,44 @@ final class Devices {
     }
 
     func writeMute(_ muted: Bool, to output: AudioDevice) {
+        guard output.hasOwnMute else {
+            guard muted != isMuted(output) else {
+                return
+            }
+            setKodoLevel(of: output) { settings in
+                if muted {
+                    settings.kodoMutes.insert(output.uid)
+                } else {
+                    settings.kodoMutes.remove(output.uid)
+                }
+            }
+            return
+        }
         hardwareMutes[output.id] = muted
         if !isPreview {
             output.setHardwareMute(muted)
         }
+    }
+
+    /// Changes Kodo's own level for a speaker. The first change starts Kodo capturing for it.
+    private func setKodoLevel(of output: AudioDevice, _ change: (inout KodoSettings) -> Void) {
+        let uid = output.uid
+        var settings = store.settings
+        let isNew = settings.kodoVolumes[uid] == nil
+        settings.kodoVolumes[uid] = settings.kodoVolumes[uid] ?? 1
+        change(&settings)
+        store.settings = settings
+        changed(isNew ? .engines : .mix)
+        releases.schedule(uid) { [weak self] in
+            self?.needsNothing(uid) ?? false
+        } release: { [weak self] in
+            self?.store.settings.kodoVolumes[uid] = nil
+            self?.changed(.engines)
+        }
+    }
+
+    private func needsNothing(_ uid: String) -> Bool {
+        KodoSettings.isFullVolume(store.settings.kodoVolumes[uid] ?? 1) && !store.settings.kodoMutes.contains(uid)
     }
 
     /// Takes a reading of an output's level without writing anything back.

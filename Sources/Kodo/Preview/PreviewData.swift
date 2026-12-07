@@ -8,7 +8,8 @@ enum PreviewData {
     static let klipsch = AudioDevice(id: 2, uid: "klipsch", name: "Klipsch KD-400", transport: .bluetooth, outputChannels: 2, inputChannels: 0)
     static let airPods = AudioDevice(id: 3, uid: "airpods", name: "AirPods Pro", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
     static let airPodsMax = AudioDevice(id: 5, uid: "airpodsmax", name: "AirPods Max", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
-    static let display = AudioDevice(id: 4, uid: "display", name: "LG UltraFine", transport: .display, outputChannels: 2, inputChannels: 0)
+    static let display = AudioDevice(
+        id: 4, uid: "display", name: "LG UltraFine", transport: .display, outputChannels: 2, inputChannels: 0, hasOwnVolume: false, hasOwnMute: false)
 
     static func app(_ name: String, at path: String, processes: [AudioObjectID], playing: Bool) -> AudioApp {
         AudioApp(id: name, name: name, bundleURL: URL(filePath: path), processes: processes, isPlaying: playing)
@@ -29,7 +30,6 @@ enum PreviewData {
             "speakers": Measurement(latency: 0.2685, spread: 0),
             "klipsch": Measurement(latency: 0.2496, spread: 0.0002),
         ]
-        livingRoom.volumes = ["speakers": 0.7, "klipsch": 1]
         livingRoom.calibratedAt = .now.addingTimeInterval(-2 * 86_400)
         var desk = SpeakerGroup(name: "Desk")
         desk.outputs = ["speakers", "airpodsmax"]

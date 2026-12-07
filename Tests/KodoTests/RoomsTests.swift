@@ -123,16 +123,52 @@ struct RoomsTests {
         let display = PreviewData.display
         model.devices.show(display)
         model.rooms.choose(display)
-        #expect(model.rooms.gains == [display.uid: 1])
+        #expect(model.rooms.volume(for: display) == 1)
+        #expect(model.devices.kodoGains.isEmpty)
         var changes: [AudioChange] = []
-        model.rooms.changed = { changes.append($0) }
+        model.devices.changed = { changes.append($0) }
         model.rooms.setVolume(0.4, for: display)
-        #expect(model.rooms.gains == [display.uid: 0.4])
+        #expect(model.devices.kodoGains == [display.uid: 0.4])
         model.rooms.toggleMute(display)
-        #expect(model.rooms.gains == [display.uid: 0])
+        #expect(model.devices.kodoGains == [display.uid: 0])
         model.rooms.setVolume(0.5, for: display)
-        #expect(model.rooms.gains == [display.uid: 0.5])
-        #expect(changes == [.mix, .mix, .mix])
+        #expect(model.devices.kodoGains == [display.uid: 0.5])
+        #expect(changes == [.engines, .mix, .mix, .mix])
+    }
+
+    @Test func withSyncOffAMonitorThatIsTheMacsOutputHasKodosVolume() {
+        let model = monitorModel(isSyncOn: false)
+        let display = PreviewData.display
+        var changes: [AudioChange] = []
+        model.devices.changed = { changes.append($0) }
+        #expect(model.rooms.volume(for: display) == 1)
+        model.rooms.setVolume(0.4, for: display)
+        model.rooms.setVolume(0.3, for: display)
+        #expect(model.devices.kodoGains == [display.uid: 0.3])
+        #expect(changes == [.engines, .mix])
+        #expect(model.rooms.menuBarStyle == .outlined)
+        model.rooms.toggleMute(display)
+        #expect(model.rooms.isMuted(display))
+        #expect(model.rooms.menuBarStyle == .muted)
+    }
+
+    @Test func aMonitorKeepsOneVolumeInEveryRoom() {
+        let model = monitorModel(isSyncOn: true)
+        let display = PreviewData.display
+        model.rooms.choose(display)
+        model.rooms.setVolume(0.4, for: display)
+        model.rooms.addGroup(named: "Desk")
+        model.rooms.choose(display)
+        #expect(model.rooms.volume(for: display) == 0.4)
+    }
+
+    /// The preview speakers with the display shown and playing as the Mac's output.
+    private func monitorModel(isSyncOn: Bool) -> KodoModel {
+        var settings = PreviewData.settings
+        settings.hiddenOutputs = []
+        return KodoModel(
+            previewOutputs: [speakers, klipsch, PreviewData.display], apps: [], settings: settings, isSyncOn: isSyncOn,
+            defaultOutputID: PreviewData.display.id)
     }
 
     @Test func movingAMutedSpeakersSliderUnmutesIt() {

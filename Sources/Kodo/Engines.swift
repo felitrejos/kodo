@@ -73,7 +73,7 @@ final class Engines {
     }
 
     private var syncSlot: Slot? {
-        slots[.kodo].flatMap { $0.setup.capturesEverything ? $0 : nil }
+        slots[.kodo].flatMap { $0.setup.isSync ? $0 : nil }
     }
 
     /// Starts, stops, or rebuilds each engine to match what's needed, then routes the apps.
@@ -82,12 +82,13 @@ final class Engines {
             sync: rooms.isSyncPlaying ? (rooms.activeOutputs, rooms.leadSpeaker?.uid) : nil,
             destinations: Set(mixer.adjustedApps.map { mixer.destination(for: $0) }),
             defaultOutputID: devices.defaultOutputID,
+            levelled: Set(devices.kodoGains.keys),
             outputs: devices.outputs)
         for (destination, slot) in slots where needed[destination] != slot.setup {
             stop(destination)
         }
         for (destination, setup) in needed where slots[destination] == nil {
-            if setup.capturesEverything {
+            if setup.isSync {
                 matchKodoOutputRate()
             }
             do {
@@ -102,7 +103,7 @@ final class Engines {
                 try engine.start()
             } catch {
                 slots[destination] = nil
-                if destination == .kodo, setup.capturesEverything {
+                if setup.isSync {
                     rooms.stopSync(because: error.localizedDescription)
                 } else {
                     problems.show(error.localizedDescription)
@@ -123,20 +124,18 @@ final class Engines {
         slots[destination] = nil
     }
 
-    /// Applies every engine's delays and volumes. The sync check moves one speaker a little
-    /// later while it listens, to tell that speaker's arrival apart from the others.
+    /// Applies every engine's delays and volumes. Only Sync lines speakers up; the sync check
+    /// moves one a little later while it listens, to tell its arrival apart from the others.
     func applyMix(moving movedOutput: AudioDevice? = nil) {
-        for (destination, slot) in slots {
-            if destination == .kodo, slot.setup.capturesEverything {
-                var delays = rooms.delays
+        for slot in slots.values {
+            var delays: [String: Double] = [:]
+            if slot.setup.isSync {
+                delays = rooms.delays
                 if let movedOutput {
                     delays[movedOutput.uid, default: 0] += SyncChecker.shift
                 }
-                slot.engine.apply(delays: delays, gains: rooms.gains)
-            } else {
-                // A single output needs no delay, and its volume is the device's own.
-                slot.engine.apply(delays: [:], gains: [:])
             }
+            slot.engine.apply(delays: delays, gains: devices.kodoGains)
         }
         applyAppGains()
     }

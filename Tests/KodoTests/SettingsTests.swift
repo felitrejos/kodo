@@ -22,8 +22,8 @@ struct SettingsTests {
         #expect(settings.activeGroup.drifts == ["klipsch": 0.001])
     }
 
-    @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps() throws {
-        let suiteName = "KodoTests.aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumeApps"
+    @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumes() throws {
+        let suiteName = "KodoTests.aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumes"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defer { defaults.removePersistentDomain(forName: suiteName) }
         var settings = KodoSettings()
@@ -34,10 +34,14 @@ struct SettingsTests {
         settings.appVolumes = ["Untouched": 1, "Quiet": 0.4, "Muted": 1, "Routed": 1]
         settings.mutedApps = ["Muted"]
         settings.appRoutes = ["Routed": "klipsch"]
+        settings.kodoVolumes = ["untouched": 1, "quiet": 0.4, "muted": 1]
+        settings.kodoMutes = ["muted"]
         settings.save(to: defaults)
         let loaded = SettingsStore(defaults: defaults).settings
         #expect(Set(loaded.activeGroup.measurements.keys) == ["steady"])
         #expect(Set(loaded.appVolumes.keys) == ["Quiet", "Muted", "Routed"])
+        #expect(loaded.kodoVolumes == ["quiet": 0.4, "muted": 1])
+        #expect(loaded.kodoMutes == ["muted"])
     }
 
     @Test func aNewLaunchForgetsWhatWasSetForAHiddenApp() throws {

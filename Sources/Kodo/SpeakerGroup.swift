@@ -9,9 +9,6 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
     var name: String
     /// Device UIDs, which survive reconnects and reboots.
     var outputs: Set<String> = []
-    var volumes: [String: Float] = [:]
-    /// Speakers muted within the group. They stay in it, so unmuting is instant.
-    var mutedOutputs: Set<String> = []
     var measurements: [String: Measurement] = [:]
     /// Automatic corrections per speaker, in seconds, which the next Align clears.
     var drifts: [String: Double] = [:]
@@ -30,8 +27,6 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Speakers"
         outputs = try container.decodeIfPresent(Set<String>.self, forKey: .outputs) ?? []
-        volumes = try container.decodeIfPresent([String: Float].self, forKey: .volumes) ?? [:]
-        mutedOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .mutedOutputs) ?? []
         measurements = try container.decodeIfPresent([String: Measurement].self, forKey: .measurements) ?? [:]
         drifts = try container.decodeIfPresent([String: Double].self, forKey: .drifts) ?? [:]
         let legacy = try decoder.container(keyedBy: LegacyKeys.self)

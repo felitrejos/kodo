@@ -19,6 +19,10 @@ struct KodoSettings: Codable, Equatable {
     var appRoutes: [String: String] = [:]
     /// Apps you hid from the menu. Kodo leaves them alone at full volume.
     var hiddenApps: Set<String> = []
+    /// Kodo's own volume and mute for speakers that have none, like most monitors, keyed by
+    /// device UID. A speaker is in `kodoVolumes` while Kodo turns it up or down.
+    var kodoVolumes: [String: Float] = [:]
+    var kodoMutes: Set<String> = []
 
     /// The real speaker the Mac played through before you picked Kodo in Sound, to go back
     /// to when Sync turns off.
@@ -36,9 +40,9 @@ struct KodoSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
-        case appVolumes, mutedApps, appRoutes, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion
+        case appVolumes, mutedApps, appRoutes, hiddenApps, kodoVolumes, kodoMutes, lastOutputUID, declinedSoundMenu, skippedDriverVersion
         // From before groups existed, read once to build the first group.
-        case selectedOutputs, volumes, mutedOutputs, measurements, trims, calibratedAt
+        case selectedOutputs, measurements, trims, calibratedAt
     }
 
     /// Fields added later are missing from older saves; default them instead of losing the rest.
@@ -49,8 +53,6 @@ struct KodoSettings: Codable, Equatable {
         } else {
             var group = SpeakerGroup(name: "My Speakers")
             group.outputs = try container.decodeIfPresent(Set<String>.self, forKey: .selectedOutputs) ?? []
-            group.volumes = try container.decodeIfPresent([String: Float].self, forKey: .volumes) ?? [:]
-            group.mutedOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .mutedOutputs) ?? []
             group.measurements = try container.decodeIfPresent([String: Measurement].self, forKey: .measurements) ?? [:]
             group.drifts = try container.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
             group.calibratedAt = try container.decodeIfPresent(Date.self, forKey: .calibratedAt)
@@ -64,6 +66,8 @@ struct KodoSettings: Codable, Equatable {
         mutedApps = try container.decodeIfPresent(Set<String>.self, forKey: .mutedApps) ?? []
         appRoutes = try container.decodeIfPresent([String: String].self, forKey: .appRoutes) ?? [:]
         hiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenApps) ?? []
+        kodoVolumes = try container.decodeIfPresent([String: Float].self, forKey: .kodoVolumes) ?? [:]
+        kodoMutes = try container.decodeIfPresent(Set<String>.self, forKey: .kodoMutes) ?? []
         lastOutputUID = try container.decodeIfPresent(String.self, forKey: .lastOutputUID)
         declinedSoundMenu = try container.decodeIfPresent(Bool.self, forKey: .declinedSoundMenu) ?? false
         skippedDriverVersion = try container.decodeIfPresent(String.self, forKey: .skippedDriverVersion)
@@ -79,6 +83,8 @@ struct KodoSettings: Codable, Equatable {
         try container.encode(mutedApps, forKey: .mutedApps)
         try container.encode(appRoutes, forKey: .appRoutes)
         try container.encode(hiddenApps, forKey: .hiddenApps)
+        try container.encode(kodoVolumes, forKey: .kodoVolumes)
+        try container.encode(kodoMutes, forKey: .kodoMutes)
         try container.encodeIfPresent(lastOutputUID, forKey: .lastOutputUID)
         try container.encode(declinedSoundMenu, forKey: .declinedSoundMenu)
         try container.encodeIfPresent(skippedDriverVersion, forKey: .skippedDriverVersion)
@@ -101,15 +107,15 @@ struct KodoSettings: Codable, Equatable {
     /// Saved measurements whose runs disagreed by more than this are dropped at launch.
     static let trustedSpread = 0.005
 
-    /// Whether an app's volume is close enough to 100% that Kodo has nothing to do for it.
+    /// Whether a volume is close enough to 100% that Kodo has nothing to do for it.
     static func isFullVolume(_ volume: Float) -> Bool {
         abs(volume - 1) < 0.005
     }
 
     /// Drops what shouldn't carry over into a new launch: alignments whose runs disagreed
     /// wildly, from before results had to agree, where the approximate alignment is safer;
-    /// apps left at full volume and otherwise untouched, which Kodo shouldn't capture; and
-    /// anything set for an app you hid, which Kodo leaves alone.
+    /// apps and speakers left at full volume and otherwise untouched, which Kodo shouldn't
+    /// capture; and anything set for an app you hid, which Kodo leaves alone.
     mutating func tidyForLaunch() {
         for index in groups.indices {
             groups[index].measurements = groups[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
@@ -119,6 +125,7 @@ struct KodoSettings: Codable, Equatable {
         }
         mutedApps.subtract(hiddenApps)
         appRoutes = appRoutes.filter { !hiddenApps.contains($0.key) }
+        kodoVolumes = kodoVolumes.filter { uid, volume in !Self.isFullVolume(volume) || kodoMutes.contains(uid) }
     }
 
     static func load(from defaults: UserDefaults) -> KodoSettings {

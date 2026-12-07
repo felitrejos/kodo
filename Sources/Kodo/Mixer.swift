@@ -29,10 +29,7 @@ final class Mixer {
     /// changing but not 'is running output', which is read fresh when the first one moves.
     @ObservationIgnored private let playbackListeners = AudioListeners([AudioObjectID.address(kAudioProcessPropertyIsRunning)])
     /// Apps resting at full volume, waiting to be handed back to macOS untouched.
-    @ObservationIgnored private var releaseTasks: [String: Task<Void, Never>] = [:]
-    /// How long an app has to sit at 100% before Kodo stops capturing it. Long enough that
-    /// dragging around full volume doesn't keep tapping and untapping the app.
-    private static let releaseDelay: Duration = .seconds(2)
+    @ObservationIgnored private let releases = Releases()
     private let store: SettingsStore
     private let devices: Devices
 
@@ -295,22 +292,13 @@ final class Mixer {
         changed(.engines)
     }
 
-    /// Once an app has rested at 100%, unmuted and unrouted for a moment, stops capturing
-    /// it, so Kodo only records system audio while something actually needs it.
+    /// Once an app has rested at 100%, unmuted and unrouted for a moment, stops capturing it.
     private func scheduleRelease(of app: AudioApp) {
-        releaseTasks[app.id]?.cancel()
-        guard needsNothing(app) else {
-            releaseTasks[app.id] = nil
-            return
-        }
-        releaseTasks[app.id] = Task { [weak self] in
-            try? await Task.sleep(for: Self.releaseDelay)
-            guard let self, !Task.isCancelled, needsNothing(app) else {
-                return
-            }
-            releaseTasks[app.id] = nil
-            store.settings.appVolumes[app.id] = nil
-            changed(.engines)
+        releases.schedule(app.id) { [weak self] in
+            self?.needsNothing(app) ?? false
+        } release: { [weak self] in
+            self?.store.settings.appVolumes[app.id] = nil
+            self?.changed(.engines)
         }
     }
 

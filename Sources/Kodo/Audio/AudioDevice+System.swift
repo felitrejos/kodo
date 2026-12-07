@@ -13,19 +13,14 @@ extension AudioDevice {
         try AudioObjectID.system.write(kAudioHardwarePropertyDefaultOutputDevice, id)
     }
 
-    private static var volumeAddress: AudioObjectPropertyAddress {
+    static var volumeAddress: AudioObjectPropertyAddress {
         AudioObjectID.address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, scope: kAudioObjectPropertyScopeOutput)
     }
 
     /// The device's own volume, if it has one you can set. Many HDMI and some USB devices don't.
     var hardwareVolume: Float? {
         var address = Self.volumeAddress
-        var settable: DarwinBoolean = false
-        guard
-            AudioObjectHasProperty(id, &address),
-            AudioObjectIsPropertySettable(id, &address, &settable) == noErr,
-            settable.boolValue
-        else {
+        guard id.canSet(address) else {
             return nil
         }
         var volume: Float32 = 0
@@ -42,19 +37,14 @@ extension AudioDevice {
         AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &volume)
     }
 
-    private static var muteAddress: AudioObjectPropertyAddress {
+    static var muteAddress: AudioObjectPropertyAddress {
         AudioObjectID.address(kAudioDevicePropertyMute, scope: kAudioObjectPropertyScopeOutput)
     }
 
     /// The device's own mute switch, if it has one.
     var hardwareMute: Bool? {
         var address = Self.muteAddress
-        var settable: DarwinBoolean = false
-        guard
-            AudioObjectHasProperty(id, &address),
-            AudioObjectIsPropertySettable(id, &address, &settable) == noErr,
-            settable.boolValue
-        else {
+        guard id.canSet(address) else {
             return nil
         }
         var muted: UInt32 = 0
@@ -69,5 +59,13 @@ extension AudioDevice {
         var address = Self.muteAddress
         var value: UInt32 = muted ? 1 : 0
         AudioObjectSetPropertyData(id, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
+    }
+}
+
+extension AudioObjectID {
+    func canSet(_ address: AudioObjectPropertyAddress) -> Bool {
+        var address = address
+        var settable: DarwinBoolean = false
+        return AudioObjectHasProperty(self, &address) && AudioObjectIsPropertySettable(self, &address, &settable) == noErr && settable.boolValue
     }
 }
