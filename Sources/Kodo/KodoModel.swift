@@ -102,11 +102,11 @@ final class KodoModel {
             return
         }
         isMenuOpen = open
+        devices.setWatchesEveryLevel(open)
         if open {
             mixer.refreshPlayback()
             refreshHardwareLevels()
         }
-        watchApps()
     }
 
     private func handle(_ change: AudioChange) {
@@ -130,11 +130,10 @@ final class KodoModel {
 
     // MARK: - Watching
 
-    /// Looks in on the Sync engine's health, and while the menu is open on speaker levels:
-    /// every second while the menu shows them, every few seconds otherwise.
+    /// Looks in on the Sync engine's health every few seconds.
     private func watchApps() {
         appWatchTask?.cancel()
-        let interval: Duration = isMenuOpen ? .seconds(1) : .seconds(5)
+        let interval: Duration = .seconds(5)
         appWatchTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: interval)
@@ -142,11 +141,6 @@ final class KodoModel {
                     return
                 }
                 engines.checkForDropouts()
-                if isMenuOpen {
-                    // The sliders follow changes made in Control Center. With the menu
-                    // closed nothing shows them, and opening it reads them fresh.
-                    refreshHardwareLevels()
-                }
             }
         }
     }
@@ -169,7 +163,6 @@ final class KodoModel {
             rooms.defaultOutputMoved()
         }
         refreshHardwareLevels()
-        devices.listenToOutputLevel()
     }
 
     private func refreshHardwareLevels() {

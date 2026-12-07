@@ -12,8 +12,8 @@ final class Devices {
     /// Kodo's own entry in the Sound output list, while its driver is installed.
     private(set) var kodoOutput: AudioDevice?
     /// Each output's own volume and mute, where it has them, so the sliders follow the volume
-    /// keys and Control Center: read once a second while the menu is open, and kept current
-    /// for the Mac's output by a listener.
+    /// keys and Control Center. Kept current by listeners: always for the Mac's output, and
+    /// for every output while the menu shows them.
     private(set) var hardwareVolumes: [AudioObjectID: Float] = [:]
     private(set) var hardwareMutes: [AudioObjectID: Bool] = [:]
     var showsHiddenOutputs = false
@@ -29,8 +29,15 @@ final class Devices {
     /// readings are echoes, not news.
     @ObservationIgnored private var volumeWrites: [AudioObjectID: ContinuousClock.Instant] = [:]
     static let volumeSettleTime: Duration = .milliseconds(1500)
-    /// Listens to the Mac output's volume and mute, so the group follows the keys at once.
-    @ObservationIgnored private var outputLevelListener: (device: AudioObjectID, block: AudioObjectPropertyListenerBlock)?
+    /// Each output whose volume and mute Kodo follows.
+    @ObservationIgnored private let levelListeners = AudioListeners(
+        [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute].map {
+            AudioObjectID.address($0, scope: kAudioObjectPropertyScopeOutput)
+        })
+    /// Whether to follow every output's level, not only the Mac output's.
+    @ObservationIgnored private var watchesEveryLevel = false
+    /// A speaker's level to read again once it stops echoing Kodo's last change.
+    @ObservationIgnored private var settledReads: [AudioObjectID: Task<Void, Never>] = [:]
     @ObservationIgnored private var outputLevelChanged: () -> Void = {}
 
     init(store: SettingsStore) {
@@ -38,6 +45,7 @@ final class Devices {
         isPreview = false
         outputs = AudioDevice.all().filter(\.isOutput)
         kodoOutput = KodoOutput.device()
+        levelListeners.changed = { [weak self] in self?.levelChanged(on: $0) }
     }
 
     /// Fixed outputs for previews and tests, at 60% except displays, which have no volume.
@@ -102,15 +110,19 @@ final class Devices {
     func refreshOutputs() -> Bool {
         let current = AudioDevice.all().filter(\.isOutput)
         let kodo = KodoOutput.device()
-        if kodo != kodoOutput {
+        let kodoOutputChanged = kodo != kodoOutput
+        let outputsChanged = current != outputs
+        if kodoOutputChanged {
             kodoOutput = kodo
         }
-        guard current != outputs else {
-            return false
+        if outputsChanged {
+            outputs = current
+            reportedLatencies = [:]
         }
-        outputs = current
-        reportedLatencies = [:]
-        return true
+        if kodoOutputChanged || outputsChanged {
+            listenToLevels()
+        }
+        return outputsChanged
     }
 
     /// The latency an output reports for itself, read once per connection.
@@ -143,13 +155,14 @@ final class Devices {
             return false
         }
         defaultOutputID = id
+        listenToLevels()
         return true
     }
 
     func makeDefault(_ output: AudioDevice) throws {
         try output.makeDefaultOutput()
         defaultOutputID = output.id
-        listenToOutputLevel()
+        listenToLevels()
     }
 
     /// Switches the Mac to `output` the way the Sound menu would, so the switch reaches Kodo
@@ -162,32 +175,50 @@ final class Devices {
         try output.makeDefaultOutput()
     }
 
-    /// Watches the Mac output's own volume and mute, moving the watch when the output changes.
-    func listenToOutputLevel() {
-        guard outputLevelListener?.device != defaultOutputID else {
+    /// Follows every output's level while `watchesAll` is true, as while the menu shows
+    /// them, and only the Mac output's otherwise.
+    func setWatchesEveryLevel(_ watchesAll: Bool) {
+        watchesEveryLevel = watchesAll
+        listenToLevels()
+    }
+
+    /// Moves the level listeners to the outputs Kodo follows now: the Mac output, which the
+    /// volume keys move, and every other output while ``setWatchesEveryLevel(_:)`` asks.
+    private func listenToLevels() {
+        var watched = Set([defaultOutputID].compactMap(\.self))
+        if watchesEveryLevel {
+            watched.formUnion(everyOutput.map(\.id))
+        }
+        levelListeners.listen(to: watched)
+    }
+
+    /// The outputs listed, plus Kodo's own.
+    private var everyOutput: [AudioDevice] {
+        outputs + [kodoOutput].compactMap(\.self)
+    }
+
+    private func levelChanged(on device: AudioObjectID) {
+        guard device != defaultOutputID else {
+            outputLevelChanged()
             return
         }
-        let selectors = [kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyMute]
-        if let previous = outputLevelListener {
-            for selector in selectors {
-                var address = AudioObjectID.address(selector, scope: kAudioObjectPropertyScopeOutput)
-                AudioObjectRemovePropertyListenerBlock(previous.device, &address, .main, previous.block)
-            }
-            outputLevelListener = nil
-        }
-        guard let device = defaultOutputID else {
+        guard let output = everyOutput.first(where: { $0.id == device }) else {
             return
         }
-        let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in
-            MainActor.assumeIsolated {
-                self?.outputLevelChanged()
+        guard let written = volumeWrites[device], isSettling(device) else {
+            note(volume: output.hardwareVolume, muted: output.hardwareMute, of: device)
+            return
+        }
+        note(volume: nil, muted: output.hardwareMute, of: device)
+        settledReads[device]?.cancel()
+        settledReads[device] = Task { [weak self] in
+            try? await Task.sleep(until: written + Self.volumeSettleTime, clock: .continuous)
+            guard let self, !Task.isCancelled else {
+                return
             }
+            settledReads[device] = nil
+            levelChanged(on: device)
         }
-        for selector in selectors {
-            var address = AudioObjectID.address(selector, scope: kAudioObjectPropertyScopeOutput)
-            AudioObjectAddPropertyListenerBlock(device, &address, .main, block)
-        }
-        outputLevelListener = (device, block)
     }
 
     // MARK: - Volume and mute
@@ -226,7 +257,7 @@ final class Devices {
     func refreshHardwareLevels() {
         var volumes: [AudioObjectID: Float] = [:]
         var mutes: [AudioObjectID: Bool] = [:]
-        for output in outputs + [kodoOutput].compactMap(\.self) {
+        for output in everyOutput {
             // Mid-drag a speaker still reports where the slider was a moment ago.
             volumes[output.id] = isSettling(output.id) ? hardwareVolumes[output.id] : output.hardwareVolume
             mutes[output.id] = output.hardwareMute
