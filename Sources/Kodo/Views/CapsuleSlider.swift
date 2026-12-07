@@ -13,6 +13,8 @@ struct CapsuleSlider: View {
     let onChange: (Double) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         GeometryReader { geometry in
@@ -22,17 +24,22 @@ struct CapsuleSlider: View {
 
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(.primary.opacity(0.1))
+                    .fill(.primary.opacity(trackOpacity))
                 // White on a darker track, as in Control Center, in both appearances.
                 Capsule()
                     .fill(.white.opacity(isMuted ? 0.45 : 1))
                     .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
+                    .overlay {
+                        if contrast == .increased {
+                            Capsule().strokeBorder(.black.opacity(0.4))
+                        }
+                    }
                     .frame(width: fill)
                     .animation(Design.animation(reducingMotion: reduceMotion), value: isMuted)
                 if let marker {
                     let x = minimumFill + (width - minimumFill) * marker
                     Capsule()
-                        .fill(fill > x ? AnyShapeStyle(Color.black.opacity(0.25)) : AnyShapeStyle(.secondary))
+                        .fill(fill > x ? Color.black.opacity(0.35) : Color.primary.opacity(0.45))
                         .frame(width: 2, height: Design.sliderHeight / 2)
                         .offset(x: x - 1)
                         .allowsHitTesting(false)
@@ -53,6 +60,16 @@ struct CapsuleSlider: View {
         }
         .frame(height: Design.sliderHeight)
         .scrollToAdjust(nudge)
+    }
+
+    /// Dark mode needs a stronger track to stand off the panel, as Control Center's does.
+    private var trackOpacity: Double {
+        switch (colorScheme, contrast) {
+        case (.dark, .increased): 0.32
+        case (.dark, _): 0.18
+        case (_, .increased): 0.25
+        default: 0.1
+        }
     }
 
     /// The value a drag at `x` sets: where the pointer is along the track, landing exactly on
