@@ -6,6 +6,8 @@ private struct PanelRow: ViewModifier {
     let id: String
     @Binding var highlight: String?
 
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func body(content: Content) -> some View {
         content
             .padding(.horizontal, Design.rowInset)
@@ -13,13 +15,19 @@ private struct PanelRow: ViewModifier {
             .frame(maxWidth: .infinity, minHeight: Design.rowHeight, alignment: .leading)
             .background {
                 if highlight == id {
-                    ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
-                        .fill(.quaternary)
+                    let pill = ConcentricRectangle(corners: .concentric(minimum: 8), isUniform: true)
+                    pill.fill(.quaternary)
+                        .overlay {
+                            if contrast == .increased {
+                                pill.stroke(.separator)
+                            }
+                        }
                 }
             }
             .contentShape(.rect)
             .onHover(perform: hover)
             .onDisappear(perform: leave)
+            .id(id)
     }
 
     private func hover(_ inside: Bool) {

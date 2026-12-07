@@ -1,12 +1,27 @@
 import SwiftUI
 
-/// The panel: the room's status, its speakers, then the apps playing.
+/// The panel: the room's status, its speakers, then the apps playing. The arrow keys move
+/// between rows and change their volume, Return toggles a row and Escape closes the panel.
 struct MenuContent: View {
     let model: KodoModel
 
     @State private var highlight: String?
+    @FocusState private var focused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        ScrollViewReader { proxy in
+            rows
+                .focusable()
+                .focusEffectDisabled()
+                .focused($focused)
+                .onAppear { focused = true }
+                .onMoveCommand { move($0, proxy) }
+                .onKeyPress(.return, action: activate)
+        }
+    }
+
+    private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
             heading
             if let offer = model.soundMenu.offer {
@@ -32,7 +47,7 @@ struct MenuContent: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollEdgeEffectStyle(.hard, for: .bottom)
         }
-        .animation(Design.animation, value: model.rooms.isSyncOn)
+        .animation(Design.animation(reducingMotion: reduceMotion), value: model.rooms.isSyncOn)
     }
 
     private var heading: some View {
@@ -41,6 +56,7 @@ struct MenuContent: View {
                 .font(.title3.weight(.semibold))
                 .lineLimit(1)
                 .contentTransition(.opacity)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             Toggle("Speaker Sync", isOn: Binding(get: { model.rooms.isSyncEnabled }, set: { model.rooms.setSyncOn($0) }))
                 .toggleStyle(.switch)
@@ -84,6 +100,52 @@ struct MenuContent: View {
         }
     }
 
+    /// What each row does from the keyboard, in the order they're shown.
+    private var choices: [KeyChoice] {
+        var choices = model.devices.listedOutputs.map { output in
+            KeyChoice(id: SpeakerRow.id(output)) {
+                withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+                    model.rooms.choose(output)
+                }
+            } adjust: { step in
+                model.rooms.changeVolume(of: output, by: Float(step))
+            }
+        }
+        if model.rooms.isSyncOn {
+            choices.append(KeyChoice(id: CalibrateRow.id) {
+                model.alignment.isCalibrating ? model.alignment.cancelCalibration() : model.alignment.calibrate()
+            })
+        }
+        choices += model.mixer.visibleApps.map { app in
+            KeyChoice(id: AppRow.id(app)) {
+                model.mixer.toggleMute(app)
+            } adjust: { step in
+                model.mixer.changeVolume(of: app, by: step)
+            }
+        }
+        return choices
+    }
+
+    private func move(_ direction: MoveCommandDirection, _ proxy: ScrollViewProxy) {
+        if direction == .left || direction == .right {
+            choices.first { $0.id == highlight }?.adjust?(direction == .right ? Design.volumeStep : -Design.volumeStep)
+            return
+        }
+        guard let next = RowSelection.next(after: highlight, in: choices.map(\.id), down: direction == .down) else {
+            return
+        }
+        highlight = next
+        proxy.scrollTo(next)
+    }
+
+    private func activate() -> KeyPress.Result {
+        guard let choice = choices.first(where: { $0.id == highlight }) else {
+            return .ignored
+        }
+        choice.activate()
+        return .handled
+    }
+
     /// The room's name and how it's doing, like "Living Room · 2 in sync".
     private var status: String {
         "\(model.rooms.group.name) · \(roomState)"
@@ -115,7 +177,7 @@ struct MenuContent: View {
 
     private func footer(_ title: String, toggle: @escaping () -> Void) -> some View {
         Button(title) {
-            withAnimation(Design.animation, toggle)
+            withAnimation(Design.animation(reducingMotion: reduceMotion), toggle)
         }
         .buttonStyle(.plain)
         .font(.subheadline)
@@ -123,6 +185,13 @@ struct MenuContent: View {
         .padding(.horizontal, Design.rowInset)
         .padding(.vertical, Design.rowVerticalPadding)
     }
+}
+
+/// One row as the keyboard sees it: Return runs `activate`, Left and Right call `adjust`.
+private struct KeyChoice {
+    let id: String
+    let activate: () -> Void
+    var adjust: ((Double) -> Void)?
 }
 
 #Preview("Sync on") {

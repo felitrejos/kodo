@@ -246,6 +246,11 @@ final class Mixer {
         scheduleRelease(of: app)
     }
 
+    /// Moves an app's slider by a step, as the arrow keys and VoiceOver do.
+    func changeVolume(of app: AudioApp, by step: Double) {
+        setSliderValue(min(max(sliderValue(for: app) + step, 0), 1), for: app)
+    }
+
     func toggleMute(_ app: AudioApp) {
         if store.settings.mutedApps.remove(app.id) == nil {
             store.settings.mutedApps.insert(app.id)

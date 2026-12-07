@@ -3,7 +3,6 @@ import SwiftUI
 /// A Control Center style volume slider: a thick capsule that fills from the left. When it
 /// has a glyph, the glyph sits inside the fill and works as the mute button.
 struct CapsuleSlider: View {
-    let title: String
     let value: Double
     var isMuted = false
     /// Shown inside the left end; tapping it calls `onToggleMute`.
@@ -12,6 +11,8 @@ struct CapsuleSlider: View {
     /// A faint tick, such as 100% on a slider that goes up to 200%.
     var marker: Double?
     let onChange: (Double) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geometry in
@@ -27,7 +28,7 @@ struct CapsuleSlider: View {
                     .fill(.white.opacity(isMuted ? 0.45 : 1))
                     .shadow(color: .black.opacity(0.12), radius: 1, y: 0.5)
                     .frame(width: fill)
-                    .animation(Design.animation, value: isMuted)
+                    .animation(Design.animation(reducingMotion: reduceMotion), value: isMuted)
                 if let marker {
                     Capsule()
                         .fill(.secondary)
@@ -46,17 +47,12 @@ struct CapsuleSlider: View {
             )
             .overlay(alignment: .leading) {
                 if showsGlyph {
-                    MuteGlyph(title: title, isMuted: isMuted, level: value, action: toggleMute)
+                    MuteGlyph(isMuted: isMuted, level: value, action: toggleMute)
                 }
             }
         }
         .frame(height: Design.sliderHeight)
         .scrollToAdjust(nudge)
-        .accessibilityRepresentation {
-            Slider(value: Binding(get: { value }, set: { onChange($0) }), in: 0...1) {
-                Text(title)
-            }
-        }
     }
 
     private func toggleMute() {
@@ -70,7 +66,6 @@ struct CapsuleSlider: View {
 
 /// The speaker inside a slider's fill: gray on the white fill, red and slashed when muted.
 private struct MuteGlyph: View {
-    let title: String
     let isMuted: Bool
     let level: Double
     let action: () -> Void
@@ -78,14 +73,16 @@ private struct MuteGlyph: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill", variableValue: isMuted ? nil : level)
-                .font(.system(size: 11, weight: .semibold))
+                .resizable()
+                .scaledToFit()
+                .fontWeight(.semibold)
+                .frame(height: 10)
                 .foregroundStyle(isMuted ? Color.red : Color.black.opacity(0.6))
                 .contentTransition(.symbolEffect(.replace))
-                .frame(width: Design.sliderHeight + 4, height: Design.sliderHeight)
+                .frame(width: Design.sliderHeight, height: Design.sliderHeight)
                 .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isMuted ? "Unmute \(title)" : "Mute \(title)")
         .help(isMuted ? "Unmute" : "Mute")
     }
 }

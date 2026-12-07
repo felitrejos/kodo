@@ -31,6 +31,16 @@ struct MixerTests {
         #expect(model.mixer.route(for: zoom) == nil)
     }
 
+    @Test func aStepMovesAnAppSliderAndStopsAtTheEnds() throws {
+        let model = PreviewData.model()
+        let dia = try app("Dia", in: model)
+        model.mixer.changeVolume(of: dia, by: -1)
+        #expect(model.mixer.volume(for: dia) == 0)
+        let music = try app("Music", in: model)
+        model.mixer.changeVolume(of: music, by: 1)
+        #expect(model.mixer.volume(for: music) == 2)
+    }
+
     @Test func aBoostedSliderCoversTwiceTheRange() throws {
         let model = PreviewData.model()
         let music = try app("Music", in: model)

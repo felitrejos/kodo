@@ -105,10 +105,26 @@ struct RoomsTests {
         #expect(model.rooms.volume(for: klipsch) == 0.3)
     }
 
+    @Test func aStepMovesASpeakerSliderAndStopsAtTheTop() throws {
+        let model = PreviewData.model()
+        model.rooms.changeVolume(of: klipsch, by: 0.05)
+        #expect(try abs(#require(model.rooms.volume(for: klipsch)) - 0.65) < 0.0001)
+        model.rooms.changeVolume(of: klipsch, by: 1)
+        #expect(model.rooms.volume(for: klipsch) == 1)
+    }
+
     @Test func withSyncOffOnlyTheMacsOutputHasASlider() {
         let model = PreviewData.model(isSyncOn: false)
         #expect(model.rooms.volume(for: klipsch) == 0.6)
         #expect(model.rooms.volume(for: speakers) == nil)
+    }
+
+    @Test func aSpeakerOutsideTheRoomHasNoSliderToMove() {
+        let model = PreviewData.model()
+        let airPods = PreviewData.airPods
+        #expect(model.rooms.volume(for: airPods) == nil)
+        model.rooms.changeVolume(of: airPods, by: 0.05)
+        #expect(model.devices.hardwareVolumes[airPods.id] == 0.6)
     }
 
     @Test func aSpeakerWithoutItsOwnVolumeIsSetInKodosMix() {

@@ -15,6 +15,12 @@ its Sound output driver, its Control Center control, and the tests.
 xcodegen generate && xcodebuild -project Kodo.xcodeproj -scheme Kodo -destination platform=macOS test
 ```
 
+To look at the panel in every appearance, render it to PNGs in a folder of your choice:
+
+```bash
+TEST_RUNNER_SNAPSHOTS=/tmp/kodo-shots xcodebuild -project Kodo.xcodeproj -scheme Kodo -destination platform=macOS test -only-testing:KodoTests/Snapshots
+```
+
 A local build is ad-hoc signed, and macOS ties the system audio and microphone
 permissions to the signature, so expect to grant them again after each rebuild.
 Releases are signed with Kodo's own certificate instead, so they keep their

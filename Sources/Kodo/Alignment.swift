@@ -42,8 +42,13 @@ final class Alignment {
         store.settings.keepsInSync
     }
 
+    /// Fine-tuning lines speakers up against each other, so it takes two.
+    var canCalibrate: Bool {
+        rooms.activeOutputs.count >= 2
+    }
+
     func calibrate() {
-        guard !isCalibrating, rooms.isSyncPlaying else {
+        guard canCalibrate, !isCalibrating, rooms.isSyncPlaying else {
             return
         }
         problems.clear()
@@ -76,7 +81,7 @@ final class Alignment {
 
     /// Whether a check can run now: a fine-tuned group playing, with music to listen to.
     private var canCheckSync: Bool {
-        store.settings.keepsInSync && rooms.isSyncPlaying && rooms.activeOutputs.count > 1 && !rooms.needsCalibration
+        store.settings.keepsInSync && rooms.isSyncPlaying && canCalibrate && !rooms.needsCalibration
             && !isCalibrating && mixer.apps.contains(where: \.isPlaying)
             && AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
     }

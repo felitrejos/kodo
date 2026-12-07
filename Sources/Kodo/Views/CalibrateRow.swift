@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Fine-tune: timing each speaker with a chirp and the Mac's microphone.
 struct CalibrateRow: View {
+    static let id = "fine-tune"
+
     let model: KodoModel
     @Binding var highlight: String?
 
@@ -33,18 +35,27 @@ struct CalibrateRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .opacity(canCalibrate || model.alignment.calibration != nil ? 1 : 0.6)
-        .panelRow("fine-tune", highlight: $highlight)
+        .opacity(isAvailable ? 1 : 0.6)
+        .panelRow(Self.id, highlight: $highlight)
         .onTapGesture(perform: calibrate)
+        .disabled(!isAvailable)
         .help("Times each speaker with a short chirp and your Mac's microphone, for an exact match")
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { calibrate() }
+        .accessibilityActions {
+            if model.alignment.isCalibrating {
+                Button("Cancel", action: cancel)
+            }
+        }
     }
 
-    private var canCalibrate: Bool {
-        model.rooms.activeOutputs.count >= 2
+    private var isAvailable: Bool {
+        model.alignment.canCalibrate || model.alignment.isCalibrating
     }
 
     private var note: String {
-        if !canCalibrate {
+        if !model.alignment.canCalibrate {
             return "Add another speaker to sync"
         }
         // Sync already works from what each speaker reports about itself; measuring is the
@@ -63,9 +74,6 @@ struct CalibrateRow: View {
     }
 
     private func calibrate() {
-        guard canCalibrate else {
-            return
-        }
         model.alignment.calibrate()
     }
 

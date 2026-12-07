@@ -5,13 +5,18 @@ struct AppRow: View {
     let app: AudioApp
     @Binding var highlight: String?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func id(_ app: AudioApp) -> String {
+        "app \(app.id)"
+    }
+
     var body: some View {
         HStack(spacing: 10) {
             Image(nsImage: app.icon)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: Design.symbolSize, height: Design.symbolSize)
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(app.name)
                 Text(detail ?? "Playing")
@@ -28,7 +33,6 @@ struct AppRow: View {
             .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
             CapsuleSlider(
-                title: app.name,
                 value: model.mixer.sliderValue(for: app),
                 isMuted: model.mixer.isMuted(app),
                 showsGlyph: true,
@@ -38,7 +42,16 @@ struct AppRow: View {
                 .frame(width: Design.sliderWidth)
         }
         .opacity(app.isPlaying && !model.mixer.isHidden(app) ? 1 : 0.6)
-        .panelRow("app \(app.id)", highlight: $highlight)
+        .panelRow(Self.id(app), highlight: $highlight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(app.name), \(detail ?? "playing")")
+        .accessibilityValue(model.mixer.isMuted(app) ? "Muted" : Double(model.mixer.volume(for: app)).formatted(.percent.precision(.fractionLength(0))))
+        .accessibilityAction { toggleMute() }
+        .accessibilityAdjustableAction(adjust)
+        .accessibilityActions {
+            Button(model.mixer.isMuted(app) ? "Unmute" : "Mute", action: toggleMute)
+            Button(model.mixer.isHidden(app) ? "Show in Kodo" : "Hide App", action: toggleHidden)
+        }
         .contextMenu {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
@@ -75,8 +88,12 @@ struct AppRow: View {
         model.mixer.reset(app)
     }
 
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        model.mixer.changeVolume(of: app, by: direction == .increment ? Design.volumeStep : -Design.volumeStep)
+    }
+
     private func toggleHidden() {
-        withAnimation(Design.animation) {
+        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
             model.mixer.setHidden(!model.mixer.isHidden(app), for: app)
         }
     }

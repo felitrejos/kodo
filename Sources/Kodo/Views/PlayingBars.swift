@@ -10,7 +10,6 @@ struct PlayingBars: View {
     var body: some View {
         Bars(bounces: !reduceMotion)
             .frame(width: 11, height: 10)
-            .accessibilityLabel("Playing")
     }
 }
 

@@ -8,9 +8,13 @@ struct SpeakerRow: View {
     @Binding var highlight: String?
 
     @State private var showsInspector = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func id(_ output: AudioDevice) -> String {
+        "speaker \(output.uid)"
+    }
 
     var body: some View {
-        let isActive = model.rooms.isActive(output)
         HStack(spacing: 10) {
             SpeakerSymbol(symbol: output.symbolName, isActive: isActive)
             VStack(alignment: .leading, spacing: 1) {
@@ -24,9 +28,8 @@ struct SpeakerRow: View {
             .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
             .opacity(model.devices.isHidden(output) ? 0.5 : isActive ? 1 : 0.7)
-            if isActive, let volume = model.rooms.volume(for: output) {
+            if let volume = model.rooms.volume(for: output) {
                 CapsuleSlider(
-                    title: output.name,
                     value: Double(volume),
                     isMuted: model.rooms.isMuted(output),
                     showsGlyph: true,
@@ -36,8 +39,22 @@ struct SpeakerRow: View {
                     .transition(.opacity)
             }
         }
-        .panelRow("speaker \(output.uid)", highlight: $highlight)
+        .panelRow(Self.id(output), highlight: $highlight)
         .onTapGesture(perform: choose)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(output.name), \(detail)")
+        .accessibilityValue(volumeDescription)
+        .accessibilityHint(hint)
+        .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { choose() }
+        .accessibilityAdjustableAction(adjust)
+        .accessibilityActions {
+            if model.rooms.volume(for: output) != nil {
+                Button(model.rooms.isMuted(output) ? "Unmute" : "Mute", action: toggleMute)
+            }
+            Button("Details", action: showInspector)
+            Button(model.devices.isHidden(output) ? "Show in Kodo" : "Hide from Kodo", action: toggleHidden)
+        }
         .popover(isPresented: $showsInspector, arrowEdge: .leading) {
             DeviceInspector(model: model, output: output)
         }
@@ -45,7 +62,25 @@ struct SpeakerRow: View {
             Button("Details…", systemImage: "info.circle", action: showInspector)
             Button(model.devices.isHidden(output) ? "Show in Kodo" : "Hide from Kodo", systemImage: model.devices.isHidden(output) ? "eye" : "eye.slash", action: toggleHidden)
         }
-        .animation(Design.animation, value: isActive)
+        .animation(Design.animation(reducingMotion: reduceMotion), value: isActive)
+    }
+
+    private var volumeDescription: String {
+        guard let volume = model.rooms.volume(for: output) else {
+            return ""
+        }
+        return model.rooms.isMuted(output) ? "Muted" : Double(volume).formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    private var isActive: Bool {
+        model.rooms.isActive(output)
+    }
+
+    private var hint: String {
+        guard model.rooms.isSyncOn else {
+            return isActive ? "" : "Plays through this speaker"
+        }
+        return model.rooms.isSelected(output) ? "Takes it out of the room" : "Adds it to the room"
     }
 
     /// Only while it's playing in the group, where the dropouts were heard.
@@ -70,7 +105,7 @@ struct SpeakerRow: View {
     }
 
     private func choose() {
-        withAnimation(Design.animation) {
+        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
             model.rooms.choose(output)
         }
     }
@@ -87,8 +122,12 @@ struct SpeakerRow: View {
         showsInspector = true
     }
 
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        model.rooms.changeVolume(of: output, by: Float(direction == .increment ? Design.volumeStep : -Design.volumeStep))
+    }
+
     private func toggleHidden() {
-        withAnimation(Design.animation) {
+        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
             model.devices.setHidden(!model.devices.isHidden(output), for: output)
         }
     }

@@ -16,5 +16,12 @@ enum Design {
     static let symbolSize: CGFloat = 22
     static let sliderWidth: CGFloat = 120
     static let sliderHeight: CGFloat = 20
+    /// How far one arrow key or VoiceOver swipe moves a volume.
+    static let volumeStep = 0.05
     static let animation = Animation.snappy(duration: 0.25)
+
+    /// Under Reduce Motion rows appear and go in place instead of sliding.
+    static func animation(reducingMotion: Bool) -> Animation? {
+        reducingMotion ? nil : animation
+    }
 }

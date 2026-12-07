@@ -153,7 +153,7 @@ final class Rooms {
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
     /// volume of its own uses Kodo's level, and only in Sync. Nil when the row has no slider.
     func volume(for output: AudioDevice) -> Float? {
-        guard isSyncOn || output.id == devices.defaultOutputID else {
+        guard isActive(output) else {
             return nil
         }
         if let volume = devices.hardwareVolumes[output.id] {
@@ -274,6 +274,14 @@ final class Rooms {
         }
         devices.writeVolume(volume, to: output)
         volumeKeys.moved(output) { [weak self] in self?.activeOutputs ?? [] }
+    }
+
+    /// Moves a speaker's slider by a step, as the arrow keys and VoiceOver do.
+    func changeVolume(of output: AudioDevice, by step: Float) {
+        guard let volume = volume(for: output) else {
+            return
+        }
+        setVolume(min(max(volume + step, 0), 1), for: output)
     }
 
     func toggleMute(_ output: AudioDevice) {
