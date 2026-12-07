@@ -1,7 +1,7 @@
 import AppKit
 import CoreAudio
 
-/// An app that plays audio, with every helper process that plays on its behalf.
+/// An app that plays or records audio, with every helper process that does so on its behalf.
 /// Browsers, for one, play each tab from a separate helper process.
 struct AudioApp: Identifiable, Equatable {
     /// The bundle ID where there is one, so settings follow the app across launches.
@@ -10,6 +10,8 @@ struct AudioApp: Identifiable, Equatable {
     let bundleURL: URL?
     let processes: [AudioObjectID]
     var isPlaying: Bool
+    /// Whether the app is listening to a mic right now.
+    var isRecording = false
 
     /// Loaded once per app: asking the workspace builds a fresh image every time, and a row
     /// that redraws would load it from disk again.

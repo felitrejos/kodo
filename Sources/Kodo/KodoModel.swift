@@ -110,7 +110,7 @@ final class KodoModel {
         isMenuOpen = open
         devices.setWatchesEveryLevel(open)
         if open {
-            mixer.refreshPlayback()
+            mixer.refreshActivity()
             refreshHardwareLevels()
             engines.checkForDropouts()
         }

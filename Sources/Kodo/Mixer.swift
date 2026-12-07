@@ -25,9 +25,11 @@ final class Mixer {
     @ObservationIgnored private var launchObservation: NSKeyValueObservation?
     /// Unlisted owners of the audio processes the last look couldn't credit to an app.
     @ObservationIgnored private var unclaimedPIDs: Set<pid_t> = []
-    /// Hears each audio process start and stop playing. Core Audio announces 'is running'
-    /// changing but not 'is running output', which is read fresh when the first one moves.
-    @ObservationIgnored private let playbackListeners = AudioListeners([AudioObjectID.address(kAudioProcessPropertyIsRunning)])
+    /// Hears each audio process start and stop running. Core Audio announces 'is running'
+    /// changing but not 'is running output', so whether it plays and records is read fresh
+    /// when that moves. An app already running that only starts or stops recording goes
+    /// unannounced, which the panel catches by reading again as it opens.
+    @ObservationIgnored private let activityListeners = AudioListeners([AudioObjectID.address(kAudioProcessPropertyIsRunning)])
     /// Apps resting at full volume, waiting to be handed back to macOS untouched.
     @ObservationIgnored private var releaseTasks: [String: Task<Void, Never>] = [:]
     /// How long an app has to sit at 100% before Kodo stops capturing it. Long enough that
@@ -44,26 +46,26 @@ final class Mixer {
         self.apps = apps
         listing = AppListing(listing: apps.map(\.id))
         listedApps = listing.listed
-        playbackListeners.changed = { [weak self] in self?.playbackChanged(in: $0) }
+        activityListeners.changed = { [weak self] in self?.activityChanged(in: $0) }
     }
 
     /// Looks at every app with an audio connection, and listens to each of its processes
-    /// starting and stopping playback.
+    /// starting and stopping playback or recording.
     func refresh() {
         let scan = AudioAppCatalog.scan()
         unclaimedPIDs = scan.unclaimedPIDs
-        let added = playbackListeners.listen(to: Set(scan.apps.flatMap(\.processes)))
+        let added = activityListeners.listen(to: Set(scan.apps.flatMap(\.processes)))
         update(scan.apps)
         for app in apps where !added.isDisjoint(with: app.processes) {
-            rereadPlayback(of: app)
+            rereadActivity(of: app)
         }
     }
 
-    /// Reads again whether each app plays, for a change Core Audio doesn't announce, as for
-    /// an app that also records.
-    func refreshPlayback() {
+    /// Reads again whether each app plays and records, for a change Core Audio doesn't
+    /// announce, as for an app that already plays starting to record.
+    func refreshActivity() {
         for app in apps {
-            rereadPlayback(of: app)
+            rereadActivity(of: app)
         }
         refreshListing()
     }
@@ -81,13 +83,23 @@ final class Mixer {
         }
     }
 
-    /// Takes an app starting or stopping playback, without looking at every app again.
-    func setPlaying(_ isPlaying: Bool, for appID: String) {
-        guard let index = apps.firstIndex(where: { $0.id == appID }), apps[index].isPlaying != isPlaying else {
+    /// Takes an app starting or stopping playback or recording, without looking at every app
+    /// again.
+    func setActivity(playing: Bool, recording: Bool, for appID: String) {
+        guard let index = apps.firstIndex(where: { $0.id == appID }) else {
             return
         }
-        apps[index].isPlaying = isPlaying
-        refreshListing()
+        var app = apps[index]
+        let startedOrStoppedPlaying = app.isPlaying != playing
+        guard startedOrStoppedPlaying || app.isRecording != recording else {
+            return
+        }
+        app.isPlaying = playing
+        app.isRecording = recording
+        apps[index] = app
+        if startedOrStoppedPlaying {
+            refreshListing()
+        }
     }
 
     /// Brings the rows up to date: an app that has played long enough gets one, and a row
@@ -152,18 +164,28 @@ final class Mixer {
         }
     }
 
-    private func playbackChanged(in process: AudioObjectID) {
+    private func activityChanged(in process: AudioObjectID) {
         guard let app = apps.first(where: { $0.processes.contains(process) }) else {
             return
         }
-        rereadPlayback(of: app)
+        rereadActivity(of: app)
     }
 
-    private func rereadPlayback(of app: AudioApp) {
-        setPlaying(app.processes.contains(where: AudioAppCatalog.isPlaying), for: app.id)
+    private func rereadActivity(of app: AudioApp) {
+        setActivity(
+            playing: app.processes.contains(where: AudioAppCatalog.isPlaying),
+            recording: app.processes.contains(where: AudioAppCatalog.isRecording),
+            for: app.id)
     }
 
     // MARK: - State for the menu
+
+    /// Apps listening to a mic right now, hidden ones included, since this is about privacy
+    /// rather than volume. Like the volume list it leaves out Siri and system services, which
+    /// macOS's own mic indicator names.
+    var recordingApps: [AudioApp] {
+        apps.filter(\.isRecording)
+    }
 
     /// Apps worth a row: playing for more than a moment, played in the last few minutes, or
     /// adjusted. Never the ones you hid.
