@@ -24,6 +24,13 @@ struct AppListingTests {
         #expect(listing.listed == ["music"])
     }
 
+    @Test func stoppingAfterPlayingForAMomentEarnsARow() {
+        var listing = AppListing()
+        listing.update([music(playing: true)], at: start)
+        listing.update([music(playing: false)], at: start + AppListing.playingToBeListed + 1)
+        #expect(listing.listed == ["music"])
+    }
+
     @Test func aPausedAppKeepsItsRowForAWhile() {
         var listing = AppListing(listing: ["music"], at: start)
         listing.update([music(playing: false)], at: start + AppListing.pausedAppLinger - 1)

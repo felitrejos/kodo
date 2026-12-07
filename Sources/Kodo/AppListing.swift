@@ -24,15 +24,11 @@ struct AppListing {
 
     mutating func update(_ apps: [AudioApp], at now: Date) {
         for app in apps {
-            guard app.isPlaying else {
-                playingSince[app.id] = nil
-                continue
-            }
             let since = playingSince[app.id] ?? now
-            playingSince[app.id] = since
             if now.timeIntervalSince(since) >= Self.playingToBeListed {
                 lastHeard[app.id] = now
             }
+            playingSince[app.id] = app.isPlaying ? since : nil
         }
         let cutoff = now.addingTimeInterval(-Self.pausedAppLinger)
         lastHeard = lastHeard.filter { $0.value > cutoff }
