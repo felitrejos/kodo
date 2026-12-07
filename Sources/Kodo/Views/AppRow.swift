@@ -1,3 +1,4 @@
+import KodoCore
 import SwiftUI
 
 struct AppRow: View {
@@ -37,7 +38,7 @@ struct AppRow: View {
                 isMuted: model.mixer.isMuted(app),
                 showsGlyph: true,
                 onToggleMute: toggleMute,
-                marker: model.mixer.isBoosted(app) ? 0.5 : nil,
+                marker: VolumeScale.fullPosition,
                 onChange: setVolume)
                 .frame(width: Design.sliderWidth)
         }
@@ -56,9 +57,7 @@ struct AppRow: View {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
             }
-            Toggle("Boost to 200%", isOn: Binding(get: { model.mixer.isBoosted(app) }, set: { model.mixer.setBoosted($0, for: app) }))
             Divider()
-            Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
             Button(model.mixer.isHidden(app) ? "Show in Kodo" : "Hide App", systemImage: model.mixer.isHidden(app) ? "eye" : "eye.slash", action: toggleHidden)
         }
     }
@@ -70,9 +69,6 @@ struct AppRow: View {
         if let route = model.mixer.route(for: app) {
             return "On \(route.name)"
         }
-        if model.mixer.isBoosted(app) {
-            return "Boosted"
-        }
         return app.isPlaying ? nil : "Paused"
     }
 
@@ -82,10 +78,6 @@ struct AppRow: View {
 
     private func setVolume(_ position: Double) {
         model.mixer.setSliderValue(position, for: app)
-    }
-
-    private func reset() {
-        model.mixer.reset(app)
     }
 
     private func adjust(_ direction: AccessibilityAdjustmentDirection) {

@@ -8,7 +8,7 @@ struct CapsuleSlider: View {
     /// Shown inside the left end; tapping it calls `onToggleMute`.
     var showsGlyph = false
     var onToggleMute: (() -> Void)?
-    /// A faint tick, such as 100% on a slider that goes up to 200%.
+    /// A faint tick that drags snap to, such as 100% on a slider that goes up to 200%.
     var marker: Double?
     let onChange: (Double) -> Void
 
@@ -30,10 +30,11 @@ struct CapsuleSlider: View {
                     .frame(width: fill)
                     .animation(Design.animation(reducingMotion: reduceMotion), value: isMuted)
                 if let marker {
+                    let x = minimumFill + (width - minimumFill) * marker
                     Capsule()
-                        .fill(.secondary)
+                        .fill(fill > x ? AnyShapeStyle(Color.black.opacity(0.25)) : AnyShapeStyle(.secondary))
                         .frame(width: 2, height: Design.sliderHeight / 2)
-                        .offset(x: minimumFill + (width - minimumFill) * marker - 1)
+                        .offset(x: x - 1)
                         .allowsHitTesting(false)
                 }
             }
@@ -41,8 +42,7 @@ struct CapsuleSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { drag in
-                        let position = (drag.location.x - minimumFill) / max(width - minimumFill, 1)
-                        onChange(min(max(position, 0), 1))
+                        onChange(Self.dragValue(atX: drag.location.x, width: width, minimumFill: minimumFill, marker: marker))
                     }
             )
             .overlay(alignment: .leading) {
@@ -55,12 +55,33 @@ struct CapsuleSlider: View {
         .scrollToAdjust(nudge)
     }
 
+    /// The value a drag at `x` sets: where the pointer is along the track, landing exactly on
+    /// the marker within a few points of it.
+    static func dragValue(atX x: CGFloat, width: CGFloat, minimumFill: CGFloat, marker: Double?) -> Double {
+        let track = max(width - minimumFill, 1)
+        let value = min(max((x - minimumFill) / track, 0), 1)
+        if let marker, abs(value - marker) * track <= Design.markerSnap {
+            return marker
+        }
+        return value
+    }
+
     private func toggleMute() {
         onToggleMute?()
     }
 
     private func nudge(by delta: Double) {
-        onChange(min(max(value + delta, 0), 1))
+        onChange(Self.nudgedValue(from: value, by: delta, marker: marker))
+    }
+
+    /// The value a scroll moves to: along the track, stopping on the marker when it would
+    /// cross it.
+    static func nudgedValue(from value: Double, by delta: Double, marker: Double?) -> Double {
+        let next = min(max(value + delta, 0), 1)
+        if let marker, (value - marker) * (next - marker) < 0 {
+            return marker
+        }
+        return next
     }
 }
 

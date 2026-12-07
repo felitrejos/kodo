@@ -17,8 +17,6 @@ struct KodoSettings: Codable, Equatable {
     var mutedApps: Set<String> = []
     /// Apps sent to one speaker instead of wherever Kodo plays: bundle ID to device UID.
     var appRoutes: [String: String] = [:]
-    /// Apps whose slider goes up to 200%.
-    var boostedApps: Set<String> = []
     /// Apps you hid from the menu. Kodo leaves them alone at full volume.
     var hiddenApps: Set<String> = []
 
@@ -38,7 +36,7 @@ struct KodoSettings: Codable, Equatable {
 
     private enum CodingKeys: String, CodingKey {
         case groups, activeGroupID, syncEnabled, hiddenOutputs
-        case appVolumes, mutedApps, appRoutes, boostedApps, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion
+        case appVolumes, mutedApps, appRoutes, hiddenApps, lastOutputUID, declinedSoundMenu, skippedDriverVersion
         // From before groups existed, read once to build the first group.
         case selectedOutputs, volumes, mutedOutputs, measurements, trims, calibratedAt
     }
@@ -65,7 +63,6 @@ struct KodoSettings: Codable, Equatable {
         appVolumes = try container.decodeIfPresent([String: Float].self, forKey: .appVolumes) ?? [:]
         mutedApps = try container.decodeIfPresent(Set<String>.self, forKey: .mutedApps) ?? []
         appRoutes = try container.decodeIfPresent([String: String].self, forKey: .appRoutes) ?? [:]
-        boostedApps = try container.decodeIfPresent(Set<String>.self, forKey: .boostedApps) ?? []
         hiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenApps) ?? []
         lastOutputUID = try container.decodeIfPresent(String.self, forKey: .lastOutputUID)
         declinedSoundMenu = try container.decodeIfPresent(Bool.self, forKey: .declinedSoundMenu) ?? false
@@ -81,7 +78,6 @@ struct KodoSettings: Codable, Equatable {
         try container.encode(appVolumes, forKey: .appVolumes)
         try container.encode(mutedApps, forKey: .mutedApps)
         try container.encode(appRoutes, forKey: .appRoutes)
-        try container.encode(boostedApps, forKey: .boostedApps)
         try container.encode(hiddenApps, forKey: .hiddenApps)
         try container.encodeIfPresent(lastOutputUID, forKey: .lastOutputUID)
         try container.encode(declinedSoundMenu, forKey: .declinedSoundMenu)

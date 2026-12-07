@@ -126,6 +126,22 @@ struct DelayLineTests {
     }
 }
 
+struct VolumeScaleTests {
+    @Test func fullVolumeSitsAtThreeQuartersAndBoostFillsTheRest() {
+        #expect(VolumeScale.position(of: 0) == 0)
+        #expect(VolumeScale.position(of: 1) == VolumeScale.fullPosition)
+        #expect(VolumeScale.position(of: VolumeScale.maximum) == 1)
+        #expect(VolumeScale.gain(at: VolumeScale.fullPosition) == 1)
+        #expect(VolumeScale.gain(at: 1) == VolumeScale.maximum)
+    }
+
+    @Test func positionAndGainUndoEachOther() {
+        for gain in stride(from: Float(0), through: VolumeScale.maximum, by: 0.05) {
+            #expect(abs(VolumeScale.gain(at: VolumeScale.position(of: gain)) - gain) < 1e-5)
+        }
+    }
+}
+
 struct SoftClipTests {
     @Test func leavesNormalLevelsAlone() {
         #expect(SoftClip.apply(0.5) == 0.5)

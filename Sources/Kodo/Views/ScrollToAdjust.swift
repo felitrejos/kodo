@@ -7,9 +7,11 @@ struct ScrollToAdjust: ViewModifier {
     let adjust: (Double) -> Void
 
     @State private var monitor: Any?
+    @State private var latest = LatestAdjust()
 
     func body(content: Content) -> some View {
-        content
+        latest.adjust = adjust
+        return content
             .onHover(perform: hover)
             .onDisappear(perform: stopListening)
     }
@@ -24,7 +26,7 @@ struct ScrollToAdjust: ViewModifier {
 
     private func startListening() {
         stopListening()
-        let adjust = adjust
+        let latest = latest
         let gesture = ScrollGesture()
         monitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) { event in
             guard gesture.adjusts(phase: event.phase, momentumPhase: event.momentumPhase) else {
@@ -38,7 +40,7 @@ struct ScrollToAdjust: ViewModifier {
                 return event
             }
             MainActor.assumeIsolated {
-                adjust(delta)
+                latest.adjust(delta)
             }
             // Swallow it, so the list doesn't scroll while you're changing the volume.
             return nil
@@ -51,6 +53,13 @@ struct ScrollToAdjust: ViewModifier {
         }
         monitor = nil
     }
+}
+
+/// The newest `adjust` the view was given. Each one carries the slider's value from when it
+/// was made, and one hover's monitor outlives many of them.
+@MainActor
+private final class LatestAdjust {
+    var adjust: (Double) -> Void = { _ in }
 }
 
 extension View {

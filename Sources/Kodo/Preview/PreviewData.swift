@@ -38,7 +38,6 @@ enum PreviewData {
         settings.hiddenOutputs = ["display"]
         settings.appVolumes = ["Dia": 0.45, "Discord": 0.8, "Music": 1.3]
         settings.mutedApps = ["Discord"]
-        settings.boostedApps = ["Music"]
         settings.appRoutes = ["Zoom": "airpods"]
         return settings
     }

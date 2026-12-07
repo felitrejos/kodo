@@ -80,7 +80,7 @@ One focus, so the icon earns its place every day:
 | Sample-rate picker in the details popover | Removed in step 1 (21b5959). The popover shows the rate read-only. |
 | One-time "Add Kodo to the Sound menu" card | Move to the first launch and the right-click menu. |
 | Hover-only ⓘ and route buttons (invisible but still clickable) | Remove. Details and routing move to the row's right-click menu. |
-| Boost and Reset only in the right-click menu | Boost becomes the slider going past 100%, with a notch at 100%. Drop Reset. |
+| Boost and Reset only in the right-click menu | Boost becomes the slider going past 100%, with a notch at 100%. Drop Reset. Done in step 7: 100% sits at three quarters of the slider, and drags snap to it. |
 | Hide in three places | Hide only from the row's right-click menu, and Show Hidden only from Settings. |
 | The ⋯ menu inside the panel | Removed. Its items move to the icon's right-click menu. |
 

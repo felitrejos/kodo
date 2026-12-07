@@ -53,8 +53,8 @@ with your Mac's microphone, and corrects the difference. From then on it checks
 again now and then by listening to the music itself, no chirps needed.
 
 **A volume for every app.** Every app playing sound gets its own slider, and
-the speaker inside it mutes that app. Boost a quiet one up to 200%, or scroll
-over any slider to adjust it. It works whether or not Speaker Sync is on.
+the speaker inside it mutes that app. Drag past the notch at 100% to boost a
+quiet one up to 200%, or scroll over any slider to adjust it. It works whether or not Speaker Sync is on.
 
 **Send an app somewhere else.** Put the video call on your AirPods while the
 music keeps playing on the speakers.

@@ -16,6 +16,8 @@ enum Design {
     static let symbolSize: CGFloat = 22
     static let sliderWidth: CGFloat = 120
     static let sliderHeight: CGFloat = 20
+    /// How close, in points, a drag has to come to a slider's marker to land on it.
+    static let markerSnap: CGFloat = 2
     /// How far one arrow key or VoiceOver swipe moves a volume.
     static let volumeStep = 0.05
     static let animation = Animation.snappy(duration: 0.25)
