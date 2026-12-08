@@ -77,7 +77,24 @@ final class Engines {
     }
 
     /// Starts, stops, or rebuilds each engine to match what's needed, then routes the apps.
+    /// Speakers that can't start playing together leave their lead playing alone.
     func reconcile() {
+        if let failure = startEngines() {
+            rooms.holdToLead(because: failure)
+            startEngines()
+        }
+        routeApps()
+        applyMix()
+        watchEngineDevices()
+        watchForDropouts()
+        reconciled()
+    }
+
+    /// Starts and stops engines to match what's needed. Returns why the sync engine couldn't
+    /// start, if it couldn't.
+    @discardableResult
+    private func startEngines() -> String? {
+        var syncFailure: String?
         let needed = EnginePlan.setups(
             sync: rooms.outputsInSync.map { ($0, rooms.leadSpeaker?.uid) },
             destinations: Set(mixer.adjustedApps.map { mixer.destination(for: $0) }),
@@ -104,17 +121,13 @@ final class Engines {
             } catch {
                 slots[destination] = nil
                 if setup.isSync {
-                    rooms.stopSync(because: error.localizedDescription)
+                    syncFailure = error.localizedDescription
                 } else {
                     problems.show(error.localizedDescription, about: destination.problemSubject)
                 }
             }
         }
-        routeApps()
-        applyMix()
-        watchEngineDevices()
-        watchForDropouts()
-        reconciled()
+        return syncFailure
     }
 
     private func stop(_ destination: Destination) {

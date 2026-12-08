@@ -83,7 +83,7 @@ struct SpeakerRow: View {
     }
 
     private var problem: String? {
-        model.problems.problem(about: .speaker(uid: output.uid))?.message
+        model.problems.problem(about: .speaker(uid: output.uid))?.message ?? model.rooms.holdReason(for: output)
     }
 
     private var accessibilityLabel: String {

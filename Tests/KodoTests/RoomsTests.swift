@@ -354,12 +354,22 @@ struct RoomsTests {
         #expect(changes == [.engines])
     }
 
-    @Test func speakersThatCannotPlayTogetherLeaveTheLeadPlaying() {
-        let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: PreviewData.settings, defaultOutputID: speakers.id)
-        model.rooms.stopSync(because: "No engine.")
-        #expect(model.rooms.activeOutputs == [klipsch])
+    @Test func aSetThatCannotStartPlaysThroughItsLeadAndSaysWhy() {
+        let model = PreviewData.model(ticks: ["speakers", "klipsch", "airpods"], kodoOutputStatus: .installed)
+        model.rooms.holdToLead(because: "No engine.")
+        #expect(model.rooms.isTicked(speakers) && model.rooms.isTicked(klipsch) && model.rooms.isTicked(airPods))
+        #expect(model.rooms.outputsInSync == nil)
         #expect(model.devices.defaultOutputID == klipsch.id)
-        #expect(model.problems.problem(about: .general)?.message == "No engine.")
+        #expect(model.rooms.holdReason(for: klipsch) == "No engine.")
+        #expect(model.rooms.holdReason(for: speakers) == nil)
+
+        model.devices.hide(airPods)
+        #expect(model.rooms.outputsInSync == [speakers, klipsch], "Other speakers try again")
+        #expect(model.rooms.holdReason(for: klipsch) == nil)
+        model.devices.show(airPods)
+        model.rooms.toggle(airPods)
+        model.rooms.toggle(airPods)
+        #expect(model.rooms.outputsInSync == [speakers, klipsch, airPods], "Ticking tries again")
     }
 
     @Test func anAlignmentReplacesMeasurementsFromAnotherLead() {

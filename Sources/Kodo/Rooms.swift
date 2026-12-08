@@ -1,7 +1,15 @@
 import CoreAudio
 import KodoCore
+import Observation
 
 /// A speaker you ticked that isn't connected, by the name Kodo last saw it under.
+/// Speakers that couldn't start playing together, by the IDs they had, which a speaker that
+/// reconnects doesn't keep.
+private struct Hold {
+    let outputs: Set<AudioObjectID>
+    let reason: String
+}
+
 struct AwaySpeaker: Identifiable, Equatable {
     let uid: String
     let name: String
@@ -14,9 +22,13 @@ struct AwaySpeaker: Identifiable, Equatable {
 /// The speakers you ticked, which play together in sync once there are two, and how they
 /// line up and balance.
 @MainActor
+@Observable
 final class Rooms {
     /// Told when a change needs the engines to catch up.
-    var changed: (AudioChange) -> Void = { _ in }
+    @ObservationIgnored var changed: (AudioChange) -> Void = { _ in }
+    /// Speakers that couldn't start playing together, and why. Their lead plays alone while
+    /// those same connections are here, until you change the ticks.
+    private var hold: Hold?
     private let store: SettingsStore
     private let devices: Devices
     private let problems: Problems
@@ -68,9 +80,19 @@ final class Rooms {
 
     // MARK: - State for the menu
 
-    /// Two or more speakers ticked, which play together in sync.
+    /// Two or more speakers ticked, which play together in sync unless they couldn't start.
     var playsTogether: Bool {
-        store.settings.ticks.count > 1
+        store.settings.ticks.count > 1 && !isHeld
+    }
+
+    private var isHeld: Bool {
+        hold.map { $0.outputs == Set(activeOutputs.map(\.id)) } ?? false
+    }
+
+    /// Why the speakers couldn't start playing together, for their lead's row while it plays
+    /// alone.
+    func holdReason(for output: AudioDevice) -> String? {
+        isHeld && output == leadSpeaker ? hold?.reason : nil
     }
 
     /// The ticked speakers that are connected right now, in the order Core Audio lists them.
@@ -212,16 +234,18 @@ final class Rooms {
         setTicks([output.uid])
     }
 
-    /// Speakers couldn't start playing together: the lead plays alone, and says why.
-    func stopSync(because message: String) {
-        if let leadSpeaker {
-            store.settings.ticks = [leadSpeaker.uid]
-            makeDefault(leadSpeaker)
-        }
-        problems.show(message, about: .general)
+    /// The speakers playing couldn't start together: their lead plays alone and says why,
+    /// keeping the ticks for another try.
+    func holdToLead(because message: String) {
+        hold = Hold(outputs: Set(activeOutputs.map(\.id)), reason: message)
+        playWhereTicked()
+        rememberBalance()
     }
 
     private func setTicks(_ ticks: Set<String>) {
+        if hold != nil {
+            hold = nil
+        }
         problems.clear()
         store.settings.ticks = ticks
         if ticks.count > 1 {
@@ -262,15 +286,18 @@ final class Rooms {
         }
     }
 
-    /// Where the Mac should play: Kodo's output while speakers play together, or their lead
-    /// without it in the Sound menu, so the volume keys reach them. One speaker plays itself.
-    /// While every ticked speaker is away the Mac stays where macOS put it, unless that's
-    /// Kodo's output, which would play nothing.
+    /// Where the Mac should play: Kodo's output while speakers play together, or else their
+    /// lead, so the volume keys reach them. One speaker is its own lead. While every ticked
+    /// speaker is away the Mac stays where macOS put it, unless that's Kodo's output, which
+    /// would play nothing.
     private var wantedDefault: AudioDevice? {
-        guard let first = activeOutputs.first else {
+        guard !activeOutputs.isEmpty else {
             return playsToKodoOutput ? fallbackOutput : nil
         }
-        return playsTogether ? devices.kodoOutput ?? leadSpeaker : first
+        if playsTogether, let kodoOutput = devices.kodoOutput {
+            return kodoOutput
+        }
+        return leadSpeaker
     }
 
     func setVolume(_ volume: Float, for output: AudioDevice) {
