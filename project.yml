@@ -10,8 +10,8 @@ settings:
     GCC_TREAT_WARNINGS_AS_ERRORS: YES
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGN_STYLE: Manual
-    MARKETING_VERSION: "0.3.2"
-    CURRENT_PROJECT_VERSION: "7"
+    MARKETING_VERSION: "0.4.0"
+    CURRENT_PROJECT_VERSION: "8"
 targets:
   Kodo:
     type: application
