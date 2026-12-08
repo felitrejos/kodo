@@ -22,7 +22,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/menu-sync-dark.png">
-    <img src="assets/screenshots/menu-sync-light.png" alt="Kodo's menu: the MacBook speakers and a Bluetooth speaker ticked and playing together, with a volume for each speaker and for Dia, Discord, Music and Zoom, which plays on AirPods Pro" width="340">
+    <img src="assets/screenshots/menu-sync-light.png" alt="Kodo's menu: the MacBook speakers and a Bluetooth speaker ticked and playing together, with a volume for each speaker and for Dia, Discord, Music and Zoom, which plays on AirPods Pro" width="307">
   </picture>
 </p>
 
@@ -83,7 +83,7 @@ Kodo remembers everything between launches.
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/menu-output-dark.png">
-    <img src="assets/screenshots/menu-output-light.png" alt="Kodo playing through one ticked Bluetooth speaker, with per-app volumes below" width="340">
+    <img src="assets/screenshots/menu-output-light.png" alt="Kodo playing through one ticked Bluetooth speaker, with per-app volumes below" width="307">
   </picture>
 </p>
 

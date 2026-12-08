@@ -13,7 +13,7 @@ struct AlignRow: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "waveform.badge.mic")
-                .font(.system(size: 11, weight: .semibold))
+                .font(.system(size: Design.symbolFontSize, weight: .semibold))
                 .foregroundStyle(.secondary)
                 .frame(width: Design.symbolSize, height: Design.symbolSize)
                 .accessibilityHidden(true)
@@ -21,6 +21,7 @@ struct AlignRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(progress.output.isEmpty ? "Getting ready…" : "Listening to \(progress.output)…")
                         .lineLimit(1)
+                        .truncationMode(.middle)
                     ProgressView(value: progress.fraction)
                         .controlSize(.mini)
                 }

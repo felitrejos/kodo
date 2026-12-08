@@ -3,7 +3,8 @@ import SwiftUI
 import Testing
 
 /// Pictures of the panel for a person to look at, written to the folder in `SNAPSHOTS`
-/// (`TEST_RUNNER_SNAPSHOTS` through xcodebuild). Nothing is compared. `menu-sync-*` and
+/// (`TEST_RUNNER_SNAPSHOTS` through xcodebuild), in the default blue accent whatever this
+/// Mac's is. Nothing is compared. `menu-sync-*` and
 /// `menu-output-*` are the README's, in `assets/screenshots`.
 @MainActor
 @Suite(.enabled(if: ProcessInfo.processInfo.environment["SNAPSHOTS"] != nil))
@@ -54,6 +55,7 @@ struct Snapshots {
             .frame(width: Design.menuWidth)
             .background(fill, in: .rect(cornerRadius: Design.panelCornerRadius))
             .environment(\.colorScheme, scheme)
+            .tint(.blue)
         let host = NSHostingView(rootView: PanelView(height: Design.maxPanelHeight) { root })
         let window = Panel()
         window.setContentSize(host.fittingSize)
