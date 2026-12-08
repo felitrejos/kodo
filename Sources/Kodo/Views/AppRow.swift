@@ -1,101 +1,84 @@
+import KodoCore
 import SwiftUI
 
 struct AppRow: View {
     let model: KodoModel
     let app: AudioApp
+    @Binding var highlight: String?
 
-    @State private var isHovering = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static func id(_ app: AudioApp) -> String {
+        "app \(app.id)"
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             Image(nsImage: app.icon)
                 .resizable()
                 .interpolation(.high)
-                .frame(width: Design.appIconSize, height: Design.appIconSize)
-                .accessibilityHidden(true)
+                .frame(width: Design.symbolSize, height: Design.symbolSize)
+                .opacity(app.isPlaying ? 1 : 0.6)
             VStack(alignment: .leading, spacing: 1) {
-                Text(app.name)
-                    .lineLimit(1)
-                // The detail line says what's special about the app; otherwise it shows the
-                // app playing, which leaves the whole name line for the name.
-                if let detail {
-                    Text(detail)
-                        .font(.caption)
+                HStack(spacing: 6) {
+                    Text(app.name)
+                        .opacity(app.isPlaying ? 1 : 0.6)
+                    if app.isPlaying {
+                        PlayingBars()
+                    }
+                }
+                if let route = model.mixer.route(for: app) {
+                    Text("On \(route.name)")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                } else {
-                    PlayingIndicator(isPlaying: app.isPlaying, animates: model.isMenuOpen)
                 }
             }
-            .layoutPriority(1)
-            Spacer(minLength: 4)
-            Menu("Play \(app.name) Through", systemImage: model.route(for: app)?.symbolName ?? "arrow.triangle.branch") {
-                RouteMenu(model: model, app: app)
-            }
-            .labelStyle(.iconOnly)
-            .menuStyle(.button)
-            .buttonStyle(.plain)
-            .menuIndicator(.hidden)
-            .foregroundStyle(.secondary)
-            .fixedSize()
-            .opacity(isHovering || model.route(for: app) != nil ? 1 : 0)
-            .help("Choose where \(app.name) plays")
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .frame(maxWidth: .infinity, alignment: .leading)
             CapsuleSlider(
-                title: app.name,
-                value: model.sliderValue(for: app),
-                isMuted: model.isMuted(app),
+                value: model.mixer.sliderValue(for: app),
+                isMuted: model.mixer.isMuted(app),
                 showsGlyph: true,
                 onToggleMute: toggleMute,
-                marker: model.isBoosted(app) ? 0.5 : nil,
+                marker: VolumeScale.fullPosition,
                 onChange: setVolume)
-            .frame(width: Design.appSliderWidth)
+                .frame(width: Design.sliderWidth)
         }
-        .opacity(app.isPlaying && !model.isHidden(app) ? 1 : 0.6)
-        .contentShape(.rect)
-        .onHover(perform: setHovering)
+        .panelRow(Self.id(app), highlight: $highlight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", model.mixer.route(for: app).map { "on \($0.name)" }].compactMap(\.self).joined(separator: ", "))
+        .accessibilityValue(model.mixer.isMuted(app) ? "Muted" : Double(model.mixer.volume(for: app)).formatted(.percent.precision(.fractionLength(0))))
+        .accessibilityAction { toggleMute() }
+        .accessibilityAdjustableAction(adjust)
+        .accessibilityActions {
+            Button(model.mixer.isMuted(app) ? "Unmute" : "Mute", action: toggleMute)
+            Button("Hide App", action: hide)
+        }
         .contextMenu {
             Menu("Play Through") {
                 RouteMenu(model: model, app: app)
             }
-            Toggle("Boost to 200%", isOn: Binding(get: { model.isBoosted(app) }, set: { model.setBoosted($0, for: app) }))
             Divider()
-            Button("Reset", systemImage: "arrow.counterclockwise", action: reset)
-            Button(model.isHidden(app) ? "Show in Kodo" : "Hide App", systemImage: model.isHidden(app) ? "eye" : "eye.slash", action: toggleHidden)
+            Button("Hide App", systemImage: "eye.slash", action: hide)
         }
-    }
-
-    private var detail: String? {
-        if model.isHidden(app) {
-            return "Hidden"
-        }
-        if let route = model.route(for: app) {
-            return "On \(route.name)"
-        }
-        if model.isBoosted(app) {
-            return "Boosted"
-        }
-        return app.isPlaying ? nil : "Paused"
     }
 
     private func toggleMute() {
-        model.toggleMute(app)
+        model.mixer.toggleMute(app)
     }
 
     private func setVolume(_ position: Double) {
-        model.setSliderValue(position, for: app)
+        model.mixer.setSliderValue(position, for: app)
     }
 
-    private func setHovering(_ hovering: Bool) {
-        isHovering = hovering
+    private func adjust(_ direction: AccessibilityAdjustmentDirection) {
+        model.mixer.changeVolume(of: app, by: direction == .increment ? Design.volumeStep : -Design.volumeStep)
     }
 
-    private func reset() {
-        model.reset(app)
-    }
-
-    private func toggleHidden() {
-        withAnimation(Design.animation) {
-            model.setHidden(!model.isHidden(app), for: app)
+    private func hide() {
+        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+            model.mixer.hide(app)
         }
     }
 }

@@ -2,7 +2,7 @@ import CoreAudio
 import Foundation
 import KodoCore
 
-/// Listens to the music for a few seconds to see whether a group's speakers have drifted
+/// Listens to the music for a few seconds to see whether speakers playing together have drifted
 /// apart, and by how much. No chirps: it compares what the microphone hears with what Kodo
 /// played.
 @MainActor
@@ -17,14 +17,14 @@ struct SyncChecker {
         case inStep
         /// Extra delay to add per speaker UID.
         case corrected([String: Double])
-        /// Too quiet, too noisy, or too far off to trust; Fine-tune can sort it out.
+        /// Too quiet, too noisy, or too far off to trust; aligning again can sort it out.
         case unclear
     }
 
     let engine: UnisonEngine
     let microphone: AudioDevice
     let outputs: [AudioDevice]
-    /// Plays the group's normal delays with this speaker moved `shift` later, or with no
+    /// Plays the speakers' normal delays with this speaker moved `shift` later, or with no
     /// speaker moved.
     let moveSpeaker: (AudioDevice?) -> Void
 

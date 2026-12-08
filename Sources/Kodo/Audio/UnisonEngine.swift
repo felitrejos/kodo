@@ -60,7 +60,7 @@ final class UnisonEngine {
             kAudioAggregateDeviceIsPrivateKey: 1,
             kAudioAggregateDeviceIsStackedKey: 0,
             // Auto-start would hold the engine until a tapped app makes a sound, so in a quiet
-            // room the fine-tune chirp never got to play.
+            // room the alignment chirp never got to play.
             kAudioAggregateDeviceTapAutoStartKey: 0,
             kAudioAggregateDeviceSubDeviceListKey: outputs.map { output in
                 [
@@ -182,14 +182,6 @@ final class UnisonEngine {
             state.discontinuities.load(ordering: .relaxed),
             state.overloads.load(ordering: .relaxed),
             (try? aggregateID.read(kAudioDevicePropertyBufferFrameSize, default: UInt32(0))) ?? 0
-        )
-    }
-
-    var diagnostics: (cycles: Int, inputStreams: [Int], outputStreams: [Int]) {
-        (
-            state.cycles.load(ordering: .relaxed),
-            aggregateID.streamChannelCounts(scope: kAudioObjectPropertyScopeInput),
-            aggregateID.streamChannelCounts(scope: kAudioObjectPropertyScopeOutput)
         )
     }
 

@@ -1,0 +1,107 @@
+import CoreAudio
+
+/// The volume keys and Control Center change only the Mac's output. While speakers play
+/// together, Kodo carries the same change over to the others, keeping their balance, so the
+/// keys turn them all up and down, speakers without a volume of their own too.
+@MainActor
+final class VolumeKeys {
+    private let devices: Devices
+    private var balance = VolumeBalance()
+    /// The Mac output's last known volume and mute, to tell the volume keys apart from
+    /// Kodo's own changes.
+    private var followedVolume: Float?
+    private var followedMute: Bool?
+    /// Takes the Mac output's settled level as the new balance once Kodo's writes stop echoing.
+    private var settleTask: Task<Void, Never>?
+
+    init(devices: Devices) {
+        self.devices = devices
+    }
+
+    /// Notes how loud each of `speakers` is next to the Mac's output, the balance the volume
+    /// keys keep. Called after anything that changes it on purpose.
+    func remember(_ speakers: [AudioDevice]) {
+        guard let defaultOutputID = devices.defaultOutputID else {
+            return
+        }
+        followedVolume = devices.hardwareVolumes[defaultOutputID]
+        followedMute = devices.hardwareMutes[defaultOutputID]
+        guard let level = followedVolume else {
+            return
+        }
+        balance.remember(level: level, volumes: levels(of: speakers))
+    }
+
+    /// Takes in the Mac output's current level, and while `together` play in sync, carries a
+    /// change over to the others.
+    func follow(_ together: [AudioDevice]?) {
+        guard settleTask == nil, let output = devices.defaultOutput, !devices.isSettling(output.id) else {
+            return
+        }
+        let (volume, muted) = devices.readLevel(of: output)
+        defer {
+            followedVolume = volume
+            followedMute = muted
+        }
+        // The menu bar icon and the output's slider show these, and with the menu closed
+        // following the output's level is what keeps them current.
+        devices.note(volume: volume, muted: muted, of: output.id)
+        guard let together, let volume, let previous = followedVolume else {
+            return
+        }
+        let others = together.filter { $0.id != output.id }
+
+        if let muted, let wasMuted = followedMute, muted != wasMuted {
+            for other in others {
+                setMute(muted, for: other)
+            }
+        }
+        guard abs(volume - previous) > 0.001 else {
+            return
+        }
+        for level in balance.follow(from: previous, to: volume, volumes: levels(of: others)) {
+            if let other = others.first(where: { $0.id == level.id }) {
+                devices.writeVolume(level.volume, to: other)
+            }
+        }
+    }
+
+    /// You moved one speaker on purpose, which sets a new balance for the keys to keep. When
+    /// it's the Mac's output, the balance waits until Kodo's own writes stop echoing back.
+    func moved(_ output: AudioDevice, speakers: @escaping () -> [AudioDevice]) {
+        if output.id == devices.defaultOutputID {
+            settle(speakers: speakers)
+        }
+        remember(speakers())
+    }
+
+    func setMute(_ muted: Bool, for output: AudioDevice) {
+        devices.writeMute(muted, to: output)
+        if output.id == devices.defaultOutputID {
+            followedMute = muted
+        }
+    }
+
+    /// Ignores the Mac output's volume changes until Kodo's own writes stop echoing back, then
+    /// takes the level the speaker settled on as the new balance, never as a key press.
+    private func settle(speakers: @escaping () -> [AudioDevice]) {
+        settleTask?.cancel()
+        settleTask = Task { [weak self] in
+            try? await Task.sleep(for: Devices.volumeSettleTime)
+            guard !Task.isCancelled, let self else {
+                return
+            }
+            settleTask = nil
+            if let output = devices.defaultOutput, let settled = devices.readLevel(of: output).volume {
+                devices.note(volume: settled, muted: nil, of: output.id)
+            }
+            remember(speakers())
+        }
+    }
+
+    private func levels(of speakers: [AudioDevice]) -> [VolumeBalance.Level] {
+        speakers.compactMap { speaker in
+            devices.volume(of: speaker).map { (speaker.id, $0) }
+        }
+    }
+}

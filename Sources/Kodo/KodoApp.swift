@@ -8,7 +8,7 @@ enum Entry {
             return
         }
         if CommandLine.arguments.contains("--list-apps") {
-            for app in AudioAppCatalog.current() {
+            for app in AudioAppCatalog.scan().apps {
                 print("\(app.isPlaying ? "▶︎" : " ") \(app.name) — \(app.id), processes \(app.processes)")
             }
             return
@@ -38,26 +38,20 @@ struct KodoApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
 
     var body: some Scene {
-        MenuBarExtra {
-            MenuContent(model: delegate.model)
-        } label: {
-            Image(nsImage: MenuBarIcon.image(delegate.model.menuBarStyle))
-                .accessibilityLabel("Kodo")
+        Settings {
+            SettingsView(model: delegate.model)
         }
-        .menuBarExtraStyle(.window)
     }
 }
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = KodoModel()
+    private var menuBar: MenuBarController?
 
-    /// The Speaker Sync control in Control Center switches Sync with a `kodo://` link.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            if let on = SyncControlState.requestedSync(in: url) {
-                model.setSyncOn(on)
-            }
-        }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        menuBar = MenuBarController(model: model)
+        model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
+        SoundMenuPrompt.askIfNeeded(model.soundMenu)
     }
 }

@@ -14,8 +14,13 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     let transport: Transport
     let outputChannels: Int
     let inputChannels: Int
+    /// Whether Core Audio can set the device's volume and mute. Most HDMI and DisplayPort
+    /// monitors have neither, so Kodo sets them itself.
+    let hasOwnVolume: Bool
+    let hasOwnMute: Bool
 
     var isOutput: Bool { outputChannels > 0 }
+    var isWireless: Bool { transport == .bluetooth || transport == .airPlay }
     var isInput: Bool { inputChannels > 0 }
 
     var symbolName: String {
@@ -35,24 +40,18 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         }
     }
 
-    var kindDescription: String {
-        switch transport {
-        case .builtIn: "Built-in"
-        case .bluetooth: "Bluetooth"
-        case .airPlay: "AirPlay"
-        case .usb: "USB"
-        case .display: "Display"
-        case .other: "Speaker"
-        }
-    }
-
-    init(id: AudioObjectID, uid: String, name: String, transport: Transport, outputChannels: Int, inputChannels: Int) {
+    init(
+        id: AudioObjectID, uid: String, name: String, transport: Transport, outputChannels: Int, inputChannels: Int,
+        hasOwnVolume: Bool = true, hasOwnMute: Bool = true
+    ) {
         self.id = id
         self.uid = uid
         self.name = name
         self.transport = transport
         self.outputChannels = outputChannels
         self.inputChannels = inputChannels
+        self.hasOwnVolume = hasOwnVolume
+        self.hasOwnMute = hasOwnMute
     }
 
     init?(id: AudioObjectID) {
@@ -74,6 +73,8 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         self.name = name
         outputChannels = id.streamChannelCounts(scope: kAudioObjectPropertyScopeOutput).reduce(0, +)
         inputChannels = id.streamChannelCounts(scope: kAudioObjectPropertyScopeInput).reduce(0, +)
+        hasOwnVolume = id.canSet(Self.volumeAddress)
+        hasOwnMute = id.canSet(Self.muteAddress)
         transport = switch transportType {
         case kAudioDeviceTransportTypeBuiltIn: .builtIn
         case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: .bluetooth
@@ -85,8 +86,12 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     }
 
     static func all() -> [AudioDevice] {
-        let ids = (try? AudioObjectID.system.readArray(kAudioHardwarePropertyDevices, of: AudioObjectID.self)) ?? []
-        return ids.compactMap(AudioDevice.init(id:))
+        allIDs().compactMap(AudioDevice.init(id:))
+    }
+
+    /// Every device Core Audio has, the aggregate and virtual ones Kodo doesn't list included.
+    static func allIDs() -> [AudioObjectID] {
+        (try? AudioObjectID.system.readArray(kAudioHardwarePropertyDevices, of: AudioObjectID.self)) ?? []
     }
 
     var nominalSampleRate: Double {

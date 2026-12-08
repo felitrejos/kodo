@@ -10,8 +10,7 @@ struct DeviceInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                DeviceChip(title: output.name, symbol: output.symbolName, isActive: model.isActive(output), action: {})
-                    .allowsHitTesting(false)
+                SpeakerSymbol(symbol: output.symbolName, isActive: model.rooms.isTicked(output))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(output.name)
                         .font(.headline)
@@ -26,48 +25,58 @@ struct DeviceInspector: View {
             if let details {
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
                     InspectorRow(label: "Connection", value: details.connection)
-                    GridRow {
-                        Text("Sample rate")
-                            .foregroundStyle(.secondary)
-                        SampleRatePicker(details: details, choose: setSampleRate)
-                    }
+                    InspectorRow(label: "Sample rate", value: kilohertz(details.sampleRate))
                     InspectorRow(label: "Format", value: format(details))
                     InspectorRow(label: "Channels", value: channels(details))
                     if let latency = details.reportedLatency {
                         InspectorRow(label: "Driver latency", value: milliseconds(latency))
                     }
-                    if model.isSelected(output) {
+                    if model.rooms.playsTogether && model.rooms.isTicked(output) {
                         GridRow {
                             Divider()
                                 .gridCellColumns(2)
                         }
                         InspectorRow(label: "Sync", value: syncStatus)
-                        if model.isSyncOn {
-                            GridRow {
-                                Text("Nudge")
-                                    .foregroundStyle(.secondary)
-                                NudgeControl(trim: model.trim(for: output), nudge: nudge)
-                            }
+                        if dropouts > 0 {
+                            InspectorRow(label: "Dropouts", value: dropouts == 1 ? "1 in the last 10 min" : "\(dropouts) in the last 10 min")
                         }
                     }
                 }
                 .font(.callout)
             }
 
-            Divider()
-            Toggle("Hide from Kodo", isOn: Binding(get: { model.isHidden(output) }, set: { model.setHidden($0, for: output) }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
+            if model.engines.isCuttingOut(output) {
+                Label(advice, systemImage: "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(16)
         .frame(width: 280)
         .task(id: output.id, loadDetails)
     }
 
-    /// What fine-tuning means for this speaker, in terms of what you hear. The raw
+    private var dropouts: Int {
+        model.engines.dropoutCount(for: output)
+    }
+
+    /// Kodo hears the dropouts on the Mac's side; the cause is nearly always the link.
+    private var advice: String {
+        switch output.transport {
+        case .bluetooth:
+            "It keeps cutting out. Bluetooth reaches about 10 m in the open, much less through walls. Move it closer to the Mac, or away from the Wi-Fi router and microwave."
+        case .airPlay:
+            "It keeps cutting out. AirPlay needs a steady Wi-Fi signal; move it, or the router, so they're closer."
+        default:
+            "It keeps cutting out. Check its cable or connection, and that the Mac isn't too busy."
+        }
+    }
+
+    /// What aligning means for this speaker, in terms of what you hear. The raw
     /// measurement includes delays every speaker shares, so only the difference is shown.
     private var syncStatus: String {
-        guard model.measurement(for: output) != nil, let delay = model.delay(for: output) else {
+        guard model.rooms.measurement(for: output) != nil, let delay = model.rooms.delay(for: output) else {
             return "Approximate"
         }
         if delay == 0 {
@@ -91,20 +100,15 @@ struct DeviceInspector: View {
         return details.inputChannels > 0 ? "\(outputs) · \(details.inputChannels) in" : outputs
     }
 
+    private func kilohertz(_ rate: Double) -> String {
+        "\((rate / 1000).formatted(.number.precision(.fractionLength(0...1)))) kHz"
+    }
+
     private func milliseconds(_ seconds: Double) -> String {
         "\((seconds * 1000).formatted(.number.precision(.fractionLength(0)))) ms"
     }
 
     private func loadDetails() async {
         details = DeviceDetails(device: output)
-    }
-
-    private func setSampleRate(_ rate: Double) {
-        model.setSampleRate(rate, for: output)
-        details = DeviceDetails(device: output)
-    }
-
-    private func nudge(_ seconds: Double) {
-        model.nudge(output, by: seconds)
     }
 }

@@ -1,0 +1,14 @@
+{
+ "name": "Kodo",
+ "direction": "Barrel in slices",
+ "palette": {
+  "ink": "#16121f",
+  "paper": "#f6f1ec",
+  "accent": "#ff6a4d",
+  "neutral": "#8c8496",
+  "tint": "#f3ddd5"
+ },
+ "fonts": [
+  "Space Grotesk"
+ ]
+}

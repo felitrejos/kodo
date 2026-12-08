@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import KodoCore
 
@@ -83,10 +84,10 @@ struct AlignmentPlanTests {
         #expect(abs(delays["jbl", default: -1] - 0.050) < 1e-9)
     }
 
-    @Test func negativeTrimShiftsEveryoneLater() {
+    @Test func aNegativeCorrectionShiftsEveryoneLater() {
         let delays = AlignmentPlan.delays(
             latencies: ["speakers": 0.010, "klipsch": 0.210],
-            trims: ["klipsch": -0.005, "unplugged": 1.0]
+            corrections: ["klipsch": -0.005, "unplugged": 1.0]
         )
 
         #expect(delays["klipsch"] == 0)
@@ -122,6 +123,22 @@ struct DelayLineTests {
         #expect(line.sample(channel: 1, framesAgo: 1) == 5)
         #expect(line.sample(channel: 0, framesAgo: 4) == 2)
         #expect(line.sample(channel: 0, framesAgo: 5) == 0)
+    }
+}
+
+struct VolumeScaleTests {
+    @Test func fullVolumeSitsAtThreeQuartersAndBoostFillsTheRest() {
+        #expect(VolumeScale.position(of: 0) == 0)
+        #expect(VolumeScale.position(of: 1) == VolumeScale.fullPosition)
+        #expect(VolumeScale.position(of: VolumeScale.maximum) == 1)
+        #expect(VolumeScale.gain(at: VolumeScale.fullPosition) == 1)
+        #expect(VolumeScale.gain(at: 1) == VolumeScale.maximum)
+    }
+
+    @Test func positionAndGainUndoEachOther() {
+        for gain in stride(from: Float(0), through: VolumeScale.maximum, by: 0.05) {
+            #expect(abs(VolumeScale.gain(at: VolumeScale.position(of: gain)) - gain) < 1e-5)
+        }
     }
 }
 
@@ -207,5 +224,41 @@ struct ConsensusTests {
     @Test func refusesWhenRunsDisagree() {
         #expect(AlignmentPlan.consensus([0.36, 0.46, 0.41, 0.39, 0.50], tolerance: 0.003, minimumAgreeing: 3) == nil)
         #expect(AlignmentPlan.consensus([0.36, 0.3601], tolerance: 0.003, minimumAgreeing: 3) == nil)
+    }
+}
+
+struct DropoutLogTests {
+    private let start = Date(timeIntervalSinceReferenceDate: 0)
+
+    @Test func oneGlitchIsNoWarning() {
+        var log = DropoutLog<String>()
+        log.record("kitchen", at: start)
+        #expect(log.cuttingOut(at: start).isEmpty)
+    }
+
+    @Test func repeatedDropoutsWarn() {
+        var log = DropoutLog<String>()
+        for minute in [0.0, 2, 4] {
+            log.record("kitchen", at: start.addingTimeInterval(minute * 60))
+        }
+        #expect(log.cuttingOut(at: start.addingTimeInterval(5 * 60)) == ["kitchen"])
+    }
+
+    @Test func aBurstCountsOnce() {
+        var log = DropoutLog<String>()
+        for second in [0.0, 1, 2, 3] {
+            log.record("kitchen", at: start.addingTimeInterval(second))
+        }
+        #expect(log.count(for: "kitchen", at: start.addingTimeInterval(10)) == 1)
+    }
+
+    @Test func oldDropoutsAreForgotten() {
+        var log = DropoutLog<String>()
+        for minute in [0.0, 1, 2] {
+            log.record("kitchen", at: start.addingTimeInterval(minute * 60))
+        }
+        #expect(log.cuttingOut(at: start.addingTimeInterval(3 * 60)) == ["kitchen"])
+        #expect(log.cuttingOut(at: start.addingTimeInterval(13 * 60)).isEmpty)
+        #expect(log.count(for: "kitchen", at: start.addingTimeInterval(13 * 60)) == 0)
     }
 }

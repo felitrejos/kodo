@@ -5,30 +5,17 @@
 	<key>CFBundleDisplayName</key>
 	<string>Kodo</string>
 	<key>CFBundleExecutable</key>
-	<string>Kodo</string>
-	<key>CFBundleIconFile</key>
-	<string>AppIcon</string>
+	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.felipetrejos.kodo</string>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleName</key>
 	<string>Kodo</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.3.2</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>com.felipetrejos.kodo</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>kodo</string>
-			</array>
-		</dict>
-	</array>
+	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
-	<string>7</string>
+	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>LSUIElement</key>
@@ -36,6 +23,6 @@
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>Kodo captures what your Mac plays so it can replay it through all your speakers in sync.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Kodo listens for a short chirp from each speaker to measure its delay. It only uses the microphone while calibrating.</string>
+	<string>Kodo listens for a short chirp from each speaker to line them up. After that, while they play, it listens to the music for a few seconds every 10 minutes to keep them in step.</string>
 </dict>
 </plist>

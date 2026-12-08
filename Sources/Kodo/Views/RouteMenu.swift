@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// Where an app plays: wherever Kodo plays, or one particular speaker.
+/// Where an app plays: wherever the Mac plays, or one particular speaker.
 struct RouteMenu: View {
     let model: KodoModel
     let app: AudioApp
 
     var body: some View {
-        Picker("Play \(app.name) Through", selection: Binding(get: { model.route(for: app)?.uid }, set: { choose($0) })) {
-            Text(model.isSyncOn ? "Speaker Sync" : "Mac Output")
+        Picker("Play \(app.name) Through", selection: Binding(get: { model.mixer.route(for: app)?.uid }, set: { choose($0) })) {
+            Text("Same as Mac")
                 .tag(String?.none)
             Divider()
-            ForEach(model.routableOutputs) { output in
+            ForEach(model.devices.listedOutputs) { output in
                 Label(output.name, systemImage: output.symbolName)
                     .tag(Optional(output.uid))
             }
@@ -19,6 +19,6 @@ struct RouteMenu: View {
     }
 
     private func choose(_ uid: String?) {
-        model.setRoute(model.routableOutputs.first { $0.uid == uid }, for: app)
+        model.mixer.setRoute(model.devices.listedOutputs.first { $0.uid == uid }, for: app)
     }
 }

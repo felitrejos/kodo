@@ -5,7 +5,6 @@ struct DeviceDetails: Equatable {
     var connection: String
     var manufacturer: String?
     var sampleRate: Double
-    var availableSampleRates: [Double]
     var outputChannels: Int
     var inputChannels: Int
     var bitDepth: Int?
@@ -13,16 +12,12 @@ struct DeviceDetails: Equatable {
     /// What the driver says its output delay is. Kodo doesn't rely on it; it measures.
     var reportedLatency: Double?
 
-    private static let standardRates: [Double] = [44_100, 48_000, 88_200, 96_000, 176_400, 192_000]
-
     init(device: AudioDevice) {
         let id = device.id
         let transport = (try? id.read(kAudioDevicePropertyTransportType, default: UInt32(0))) ?? 0
         connection = Self.describe(transport: transport)
         manufacturer = (try? id.readString(kAudioObjectPropertyManufacturer)).flatMap { $0.isEmpty ? nil : $0 }
         sampleRate = device.nominalSampleRate
-        let ranges = (try? id.readArray(kAudioDevicePropertyAvailableNominalSampleRates, of: AudioValueRange.self)) ?? []
-        availableSampleRates = Self.standardRates.filter { rate in ranges.contains { $0.mMinimum <= rate && rate <= $0.mMaximum } }
         outputChannels = device.outputChannels
         inputChannels = device.inputChannels
 

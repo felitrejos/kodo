@@ -3,7 +3,9 @@ import CoreAudio
 
 /// Lists the apps Core Audio knows about, grouping helper processes under their app.
 enum AudioAppCatalog {
-    static func current() -> [AudioApp] {
+    /// The apps with an audio process, and the PIDs macOS doesn't list yet that could own one
+    /// no app was found for: an app listed only after its audio starts is credited once it shows up.
+    static func scan() -> (apps: [AudioApp], unclaimedPIDs: Set<pid_t>) {
         let processes = (try? AudioObjectID.system.readArray(kAudioHardwarePropertyProcessObjectList, of: AudioObjectID.self)) ?? []
         let appsByPID = Dictionary(
             NSWorkspace.shared.runningApplications.map { ($0.processIdentifier, $0) },
@@ -11,11 +13,16 @@ enum AudioAppCatalog {
         let ownPID = ProcessInfo.processInfo.processIdentifier
 
         var grouped: [pid_t: (app: NSRunningApplication, processes: [AudioObjectID], playing: Bool)] = [:]
+        var unclaimedPIDs: Set<pid_t> = []
         for process in processes {
+            guard let pid = try? process.read(kAudioProcessPropertyPID, default: pid_t(0)), pid != ownPID else {
+                continue
+            }
+            guard let app = owningApp(of: pid, in: appsByPID) else {
+                unclaimedPIDs.formUnion([pid, responsiblePID(for: pid)].compactMap(\.self).filter { appsByPID[$0] == nil })
+                continue
+            }
             guard
-                let pid = try? process.read(kAudioProcessPropertyPID, default: pid_t(0)),
-                pid != ownPID,
-                let app = owningApp(of: pid, in: appsByPID),
                 app.processIdentifier != ownPID,
                 // Another copy of Kodo plays what it captured; never offer to tap that.
                 app.bundleIdentifier != Bundle.main.bundleIdentifier ?? "com.felipetrejos.kodo",
@@ -25,14 +32,14 @@ enum AudioAppCatalog {
             else {
                 continue
             }
-            let playing = ((try? process.read(kAudioProcessPropertyIsRunningOutput, default: UInt32(0))) ?? 0) != 0
+            let playing = isPlaying(process)
             var entry = grouped[app.processIdentifier] ?? (app, [], false)
             entry.processes.append(process)
             entry.playing = entry.playing || playing
             grouped[app.processIdentifier] = entry
         }
 
-        return grouped.values.map { entry in
+        let apps = grouped.values.map { entry in
             AudioApp(
                 id: entry.app.bundleIdentifier ?? "pid-\(entry.app.processIdentifier)",
                 name: entry.app.localizedName ?? "Unknown",
@@ -41,6 +48,12 @@ enum AudioAppCatalog {
                 isPlaying: entry.playing)
         }
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        return (apps, unclaimedPIDs)
+    }
+
+    /// Whether a process is sending audio to an output right now.
+    static func isPlaying(_ process: AudioObjectID) -> Bool {
+        ((try? process.read(kAudioProcessPropertyIsRunningOutput, default: UInt32(0))) ?? 0) != 0
     }
 
     /// The .app a process belongs to. System daemons have none and are left out, so their

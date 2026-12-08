@@ -1,11 +1,5 @@
-import Accelerate
-
 /// Finds where each speaker's copy of the music arrives in a microphone recording, without
 /// a test signal.
-///
-/// Music correlates with itself over long stretches, so a plain cross-correlation gives
-/// broad hills that blur speakers together. GCC-PHAT keeps only the phase of the cross
-/// spectrum, which turns every arrival into a sharp spike.
 public enum MusicAligner {
     /// Spikes this much weaker than the strongest are treated as noise or reflections.
     public static let relativeThreshold: Float = 0.35
@@ -18,7 +12,7 @@ public enum MusicAligner {
         guard !reference.isEmpty, recording.count > reference.count else {
             return []
         }
-        let correlation = phaseCorrelation(reference, recording)
+        let correlation = CrossCorrelation.correlate(reference, with: recording, phaseOnly: true)
         let searchCount = min(maximumLag, correlation.count - 1)
         guard searchCount > 2 else {
             return []
@@ -40,46 +34,6 @@ public enum MusicAligner {
             }
         }
         return kept
-    }
-
-    /// `result[k]` peaks where `reference` appears `k` frames into `recording`.
-    static func phaseCorrelation(_ reference: [Float], _ recording: [Float]) -> [Float] {
-        var length = 1
-        while length < recording.count + reference.count {
-            length <<= 1
-        }
-        guard
-            let forward = try? vDSP.DiscreteFourierTransform(count: length, direction: .forward, transformType: .complexComplex, ofType: Float.self),
-            let inverse = try? vDSP.DiscreteFourierTransform(count: length, direction: .inverse, transformType: .complexComplex, ofType: Float.self)
-        else {
-            return []
-        }
-
-        let zeros = [Float](repeating: 0, count: length)
-        var recordingReal = [Float](repeating: 0, count: length)
-        var recordingImaginary = [Float](repeating: 0, count: length)
-        forward.transform(inputReal: recording + [Float](repeating: 0, count: length - recording.count), inputImaginary: zeros, outputReal: &recordingReal, outputImaginary: &recordingImaginary)
-        var referenceReal = [Float](repeating: 0, count: length)
-        var referenceImaginary = [Float](repeating: 0, count: length)
-        forward.transform(inputReal: reference + [Float](repeating: 0, count: length - reference.count), inputImaginary: zeros, outputReal: &referenceReal, outputImaginary: &referenceImaginary)
-
-        // recording × conj(reference), normalized to unit magnitude.
-        var productReal = [Float](repeating: 0, count: length)
-        var productImaginary = [Float](repeating: 0, count: length)
-        for index in 0..<length {
-            let (a, b) = (recordingReal[index], recordingImaginary[index])
-            let (c, d) = (referenceReal[index], referenceImaginary[index])
-            let real = a * c + b * d
-            let imaginary = b * c - a * d
-            let magnitude = (real * real + imaginary * imaginary).squareRoot() + 1e-9
-            productReal[index] = real / magnitude
-            productImaginary[index] = imaginary / magnitude
-        }
-
-        var resultReal = [Float](repeating: 0, count: length)
-        var resultImaginary = [Float](repeating: 0, count: length)
-        inverse.transform(inputReal: productReal, inputImaginary: productImaginary, outputReal: &resultReal, outputImaginary: &resultImaginary)
-        return Array(resultReal.prefix(recording.count))
     }
 
     /// Linear resampling, enough for correlating music recorded at another rate.

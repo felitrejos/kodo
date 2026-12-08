@@ -2,12 +2,13 @@ import AppKit
 import CoreAudio
 
 /// Kodo's entry in the Mac's Sound output list. It comes from a small audio driver that Kodo
-/// installs on request: picking "Kodo" in Control Center turns Speaker Sync on, and picking
-/// any other output turns it off. The device plays nothing itself; Kodo captures every app
-/// with its tap and plays the group, and passes the device's volume and mute on to it.
+/// installs on request: picking "Kodo" in the Sound menu brings back the speakers you last
+/// played together, and picking any other output plays it alone. The device plays nothing
+/// itself; Kodo captures every app with its tap and plays the speakers, and passes the
+/// device's volume and mute on to them.
 enum KodoOutput {
     enum Status {
-        /// Built without the driver, as with `swift run`.
+        /// Built without the driver, as in the test bundle.
         case unavailable
         case notInstalled
         /// An older driver than the one in this copy of Kodo.
@@ -107,20 +108,22 @@ enum KodoOutput {
             }
         }
         guard status == 0 else {
-            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            // -128 is the password prompt's Cancel button.
-            throw message.contains("-128") ? KodoOutputError.cancelled : KodoOutputError.failed
+            throw failure(fromPromptError: String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
         }
+    }
+
+    /// -128 is the password prompt's Cancel button.
+    static func failure(fromPromptError message: String) -> any Error {
+        message.contains("(-128)") ? CancellationError() : KodoOutputError.failed
     }
 }
 
 enum KodoOutputError: LocalizedError {
-    case missing, cancelled, failed
+    case missing, failed
 
     var errorDescription: String? {
         switch self {
         case .missing: "This copy of Kodo doesn't include its output."
-        case .cancelled: nil
         case .failed: "Couldn't set up Kodo's output."
         }
     }

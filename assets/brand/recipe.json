@@ -1,0 +1,11 @@
+{"name": "Kodo", "title": "Barrel in slices", "idea": "A taiko drum side-on, cut into six slices that read as a sound wave: many speakers, one drum.",
+ "grid": 48,
+ "mark": [
+  {"shape": "circle", "cx": 40, "cy": 24, "r": 34},
+  {"op": "keep", "shape": "circle", "cx": 8, "cy": 24, "r": 34},
+  {"op": "keep", "shape": "rect", "x": 0, "y": 7, "w": 48, "h": 34},
+  {"op": "cut", "shape": "rect", "x": 0, "y": 11, "w": 48, "h": 2, "repeat": {"count": 5, "step": [0, 6]}}
+ ],
+ "wordmark": {"text": "Kodo", "font": "Space Grotesk", "weight": 600, "tracking": -20},
+ "lockup": {"mark_scale": 1.5, "gap": 0.6},
+ "palette": {"ink": "#16121f", "paper": "#f6f1ec", "accent": "#ff6a4d", "neutral": "#8c8496", "tint": "#f3ddd5"}}
