@@ -96,9 +96,7 @@ perfect unison.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md)
-for building from source, how Kodo works under the hood, and how releases are
-made.
+Bug reports and pull requests against `dev` are welcome.
 
 ## License
 
