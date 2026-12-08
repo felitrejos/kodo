@@ -26,59 +26,26 @@
   </picture>
 </p>
 
-Your Mac can already play to more than one speaker, but every Bluetooth speaker
-runs a little late, so together they echo. Kodo lines them up. Tick the
-speakers you want, and the MacBook, the speaker on the shelf, and the one
-across the room play as one.
-
-It also puts a volume slider next to every app that's making sound, so the
-video call stays loud while the music sits quietly underneath.
+Kodo lives in your menu bar as a drum cut into slices. Click it to pick your
+speakers and set each app's volume.
 
 ## Features
 
-**Tick the speakers you want.** Click a speaker to tick it. One ticked speaker
-plays like any Mac output. Tick a second and Kodo sends everything your Mac
-plays to both at once, in step over hours of listening. One speaker leads, and
-the others follow its clock, so a Bluetooth speaker never has its audio
-stretched to fit. The volume keys turn them all up and down together, keeping
-each speaker's balance. Option-click a speaker, or right-click it and choose
-Play Only Here, to go back to just that one. Kodo follows your Mac too: pick a
-speaker in the Sound menu and it plays alone. A ticked speaker that switches off
-stays in the list as Not connected and joins in again when it's back. While
-none of them is here, your Mac plays where macOS sends it, and that speaker
-gets the slider.
-
-**Align for a perfect match.** Speakers line up on their own. For an exact
-match, click Align Speakers: Kodo plays a short chirp through each speaker,
-listens with your Mac's microphone, and corrects the difference. Kodo remembers
-the result for that set of speakers, and from then on it checks again now and
-then by listening to the music itself, no chirps needed.
-
-**A volume for every app.** Every app playing sound gets its own slider, and
-the speaker inside it mutes that app. Drag past the notch at 100% to boost a
-quiet one up to 200%, or scroll over any slider to adjust it.
-
-**Send an app somewhere else.** Put the video call on your AirPods while the
-music keeps playing on the speakers.
-
-**Right in the Sound menu.** Add Kodo to your Mac's Sound output list and it
-sits next to your other speakers: pick Kodo to bring back the speakers you last
-played together, or pick any one speaker to play through it alone. Kodo's
-volume slider there turns them all up and down.
-
-**A volume for your monitor.** Monitors on HDMI or DisplayPort usually have no
-volume of their own, so macOS can't turn them down. Kodo gives them one: a
-slider and mute in the menu, and while it plays with other speakers, the
-volume keys too.
-
-**Know your devices.** Right-click a speaker and choose Details… to see how
-it's connected, its sample rate and format, and how Kodo keeps it in step. If a
-speaker keeps cutting out, Kodo says so and suggests what to try.
-
-**Stays out of the way.** Kodo lives in the menu bar as a drum cut into
-slices, with a slash through it when what you hear is muted. Right-click the
-apps and devices you never want to see to hide them; Settings brings them back.
-Kodo remembers everything between launches.
+- **Tick the speakers you want.** One ticked speaker plays like any Mac output.
+  Tick more and they play together, lined up, and the volume keys move them all.
+  Option-click a speaker to play only there.
+- **Align for an exact match.** Speakers line up on their own. Click Align
+  Speakers and Kodo plays a short chirp through each one, listens with your
+  Mac's microphone, and remembers the result.
+- **A volume for every app.** Mute an app, boost a quiet one up to 200%, or send
+  it to other speakers, like a call on your AirPods.
+- **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
+  none.
+- **Works with the Sound menu.** Pick a speaker there and Kodo plays it alone.
+  Add Kodo to the list, and picking it brings back the speakers you last played
+  together.
+- **Stays out of the way.** Right-click an app or speaker you never use to hide
+  it; Settings brings it back.
 
 <p align="center">
   <picture>
@@ -92,58 +59,40 @@ Kodo remembers everything between launches.
 1. Download `Kodo-<version>.dmg` from the
    [latest release](https://github.com/felitrejos/kodo/releases/latest) and
    drag Kodo into Applications.
-2. Open Kodo. The first time, macOS stops it from opening: go to
+2. Open Kodo. The first time, macOS stops it: go to
    **System Settings → Privacy & Security** and click **Open Anyway**.
 3. Allow Kodo to record system audio when macOS asks.
 
 Kodo needs macOS 26 or later.
 
-## Getting started
-
-1. Click Kodo's drum in your menu bar.
-2. Drag an app's slider to set its volume, or click the speaker inside it to
-   mute it.
-3. To play through several speakers, click each one you want to tick it.
-4. Optionally, click **Align Speakers** with your Mac where you usually listen.
-
 ## Questions
 
-**Do I have to align?**
-No. Speakers playing together line up on their own from what each one reports about
-itself. Aligning measures them for an exact match, which matters most with
-cheaper Bluetooth speakers or a speaker on the other side of the room.
+**Do I have to align?** No. Aligning measures your speakers for an exact match,
+which helps most with cheap Bluetooth speakers or one across the room.
 
-**Why does Kodo need to record system audio?**
-That's how it captures what your apps play, so it can replay it at the right
-volume and the right moment on each speaker. Nothing is saved or sent
-anywhere; everything stays on your Mac.
+**Why does Kodo record system audio?** To play what your apps play on each
+speaker at the right volume and moment. Nothing is saved or sent anywhere.
 
-**Why the microphone?**
-To hear your speakers: while you align them, and after that for a few seconds
-every ten minutes while they play music. Kodo doesn't use the
-microphone at any other time, and never keeps what it hears.
+**Why the microphone?** To hear your speakers while you align them, and for a
+few seconds every ten minutes while they play after that. Kodo never keeps what
+it hears.
 
-**Does it add delay?**
-Speakers playing together all play as late as the slowest one, usually a
-Bluetooth speaker at about a quarter of a second. That's unnoticeable for
-music, but videos can look slightly out of sync while a Bluetooth speaker plays
+**Does it add delay?** Speakers playing together wait for the slowest one,
+usually a Bluetooth speaker at about a quarter of a second. That's fine for
+music, but video can look slightly out of sync while a Bluetooth speaker plays
 with the others.
 
-**What happens when I quit Kodo?**
-Your Mac's audio goes straight back to normal. If it was playing to Kodo, it
-moves to the speaker that led the ones playing together.
+**What happens when I quit Kodo?** Your Mac's audio goes back to normal. If it
+was playing to Kodo, it moves to one of your speakers.
 
-**Why does adding Kodo to the Sound list ask for my password?**
-Kodo's entry there comes from a small audio driver, which lives in a system
-folder. To add it, right-click Kodo's menu bar icon and choose **Add Kodo to
-Sound Menu…**, or click **Add…** under Sound Menu in Settings. **Remove…** there
-takes it out again.
-Either way, your audio pauses for a second while macOS reloads its drivers.
+**Why does adding Kodo to the Sound menu ask for my password?** It installs a
+small audio driver in a system folder. Add or remove it from Settings or the
+menu bar icon's right-click menu; Kodo restarts afterwards.
 
 ## The name
 
-鼓動 (*kodō*) means heartbeat. Kodō is also the taiko drumming group known for
-playing in perfect unison, which is what Kodo asks of your speakers.
+鼓動 (*kodō*) means heartbeat, and Kodō is the taiko group known for playing in
+perfect unison.
 
 ## Contributing
 
