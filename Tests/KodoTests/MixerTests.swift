@@ -12,7 +12,7 @@ struct MixerTests {
         let apps = PreviewData.apps.map { app in
             AudioApp(id: app.id, name: app.name, bundleURL: app.bundleURL, processes: app.processes, isPlaying: app.name != "Dia")
         }
-        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: apps, settings: PreviewData.settings, isSyncOn: false, defaultOutputID: PreviewData.speakers.id)
+        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: apps, settings: PreviewData.settings, defaultOutputID: PreviewData.speakers.id)
         #expect(model.mixer.visibleApps.map(\.name) == ["Dia", "Discord", "Music", "Zoom"])
     }
 

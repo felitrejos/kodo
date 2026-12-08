@@ -10,7 +10,7 @@ struct DeviceInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                SpeakerSymbol(symbol: output.symbolName, isActive: model.rooms.isActive(output))
+                SpeakerSymbol(symbol: output.symbolName, isActive: model.rooms.isTicked(output))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(output.name)
                         .font(.headline)
@@ -31,7 +31,7 @@ struct DeviceInspector: View {
                     if let latency = details.reportedLatency {
                         InspectorRow(label: "Driver latency", value: milliseconds(latency))
                     }
-                    if model.rooms.isSelected(output) {
+                    if model.rooms.playsTogether && model.rooms.isTicked(output) {
                         GridRow {
                             Divider()
                                 .gridCellColumns(2)

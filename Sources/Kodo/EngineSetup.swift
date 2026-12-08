@@ -4,10 +4,10 @@ import CoreAudio
 /// volumes and mutes change in place.
 struct EngineSetup: Equatable {
     var outputs: [AudioObjectID]
-    /// Speaker Sync, or a speaker Kodo sets the volume of, captures every app; otherwise only
+    /// Speakers playing together, or a speaker Kodo sets the volume of, capture every app; otherwise only
     /// the apps sent to this engine.
     var capturesEverything: Bool
-    /// Whether this engine plays the group in sync, the one Align and the sync check use.
+    /// Whether this engine plays speakers in sync, the one Align and the sync check use.
     var isSync = false
     /// The device whose clock the others follow.
     var clockUID: String?

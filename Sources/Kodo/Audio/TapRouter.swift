@@ -2,9 +2,9 @@ import CoreAudio
 
 /// Decides which taps feed the engine.
 ///
-/// With Speaker Sync on, one global tap captures every app at full volume and each app you
+/// While speakers play together, one global tap captures every app at full volume and each app you
 /// adjusted gets a tap of its own; the global tap excludes those apps, so nothing is heard
-/// twice. With Sync off there is no global tap unless Kodo sets the Mac output's volume:
+/// twice. With one speaker there is no global tap unless Kodo sets the Mac output's volume:
 /// only adjusted apps are captured, and everything else plays straight to it as usual.
 ///
 /// A tap's exclusions can't change while it's in use, so a change builds a new global tap and

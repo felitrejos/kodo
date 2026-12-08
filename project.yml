@@ -25,7 +25,6 @@ targets:
       - target: KodoDriver
         copy:
           destination: resources
-      - target: KodoControls
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo
@@ -57,21 +56,6 @@ targets:
         INFOPLIST_FILE: Driver/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         WARNING_CFLAGS: [-Wall, -Wextra]
-  KodoControls:
-    type: app-extension
-    platform: macOS
-    sources:
-      - path: Controls
-        excludes: [Info.plist, KodoControls.entitlements]
-      - path: Sources/Kodo/Controls/SyncControlState.swift
-      - path: Resources/Symbols.xcassets
-    settings:
-      base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.felipetrejos.kodo.controls
-        PRODUCT_NAME: KodoControls
-        INFOPLIST_FILE: Controls/Info.plist
-        GENERATE_INFOPLIST_FILE: NO
-        CODE_SIGN_ENTITLEMENTS: Controls/KodoControls.entitlements
   KodoCoreTests:
     type: bundle.unit-test
     platform: macOS

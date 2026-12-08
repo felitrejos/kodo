@@ -47,7 +47,7 @@ final class Engines {
     ])
     @ObservationIgnored private var deviceCheckTask: Task<Void, Never>?
     /// Recent dropouts per speaker UID: a gap in the engine's timeline, a speaker restarting
-    /// its stream mid-song, or a speaker falling out of the group.
+    /// its stream mid-song, or a speaker dropping out of those playing together.
     @ObservationIgnored private var dropoutLog = DropoutLog<String>()
     /// The Sync engine's glitch count when last looked at, to notice new ones.
     @ObservationIgnored private var seenGlitches: (engine: ObjectIdentifier, count: Int)?
@@ -67,7 +67,7 @@ final class Engines {
         deviceListeners.changed = { [weak self] _ in self?.deviceMayHaveChanged() }
     }
 
-    /// The engine playing the group while Sync plays.
+    /// The engine playing speakers together in sync.
     var syncEngine: UnisonEngine? {
         syncSlot?.engine
     }
@@ -79,7 +79,7 @@ final class Engines {
     /// Starts, stops, or rebuilds each engine to match what's needed, then routes the apps.
     func reconcile() {
         let needed = EnginePlan.setups(
-            sync: rooms.isSyncPlaying ? (rooms.activeOutputs, rooms.leadSpeaker?.uid) : nil,
+            sync: rooms.outputsInSync.map { ($0, rooms.leadSpeaker?.uid) },
             destinations: Set(mixer.adjustedApps.map { mixer.destination(for: $0) }),
             defaultOutputID: devices.defaultOutputID,
             levelled: Set(devices.kodoGains.keys),
@@ -141,7 +141,7 @@ final class Engines {
     }
 
     /// Apps playing to Kodo run at its rate; matching the lead's spares their audio a
-    /// conversion on the way to the group.
+    /// conversion on the way to the speakers.
     private func matchKodoOutputRate() {
         guard let kodoOutput = devices.kodoOutput, let rate = rooms.leadSpeaker?.nominalSampleRate, kodoOutput.supports(sampleRate: rate) else {
             return
@@ -219,7 +219,7 @@ final class Engines {
             guard !changed.isEmpty else {
                 return
             }
-            for output in rooms.activeOutputs where rooms.isSyncPlaying && changed.contains(output.id) {
+            for output in rooms.outputsInSync ?? [] where changed.contains(output.id) {
                 recordDropout(output.uid)
             }
             for (destination, slot) in slots where slot.engine.outputs.contains(where: { changed.contains($0.id) }) {
@@ -262,7 +262,7 @@ final class Engines {
         }
     }
 
-    /// New glitches in the Sync engine since the last look. The group runs on the lead's
+    /// New glitches in the sync engine since the last look. The speakers run on the lead's
     /// clock, so a stall in the lead's link shows up here; it's charged to the lead.
     func checkForDropouts() {
         guard let slot = syncSlot else {
@@ -280,7 +280,7 @@ final class Engines {
         updateCuttingOut()
     }
 
-    /// Counts a dropout for each speaker that was playing in the group and no longer is.
+    /// Counts a dropout for each speaker that was playing together with others and no longer is.
     func recordDepartures(from wasPlaying: Set<String>) {
         for uid in wasPlaying.subtracting(rooms.playingSet) {
             recordDropout(uid)

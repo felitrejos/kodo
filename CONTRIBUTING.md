@@ -7,7 +7,7 @@ hood, and how changes get released.
 
 You need macOS 26, Xcode 27 (CI uses 27.2, and warnings are errors), and
 [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.46 (`brew install xcodegen`). `project.yml` describes the whole app: Kodo itself,
-its Sound output driver, its Control Center control, and the tests.
+its Sound output driver, and the tests.
 
 ```bash
 ./scripts/build-app.sh            # builds build/Kodo.app for Apple silicon and Intel
@@ -47,25 +47,24 @@ build/Kodo.app/Contents/MacOS/Kodo --list-apps     # apps with audio, and which 
 | `Sources/Kodo/Apps` | Finding which apps play audio, with helper processes grouped under their app. |
 | `Sources/Kodo/Shell` | The menu bar icon, the panel under it, its right-click menu, and opening Settings. |
 | `Sources/Kodo/Views` | The menu and Settings, one view per file, with shared sizes and timings in `Design.swift`. |
-| `Sources/Kodo` | The app's parts, one per file: `Rooms` (groups, Sync and speaker volume), `VolumeKeys` (keeping a group's balance as the volume keys move it), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Align and its sync check), `SoundMenuDriver`, `Problems` (the message the menu and Settings show) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
+| `Sources/Kodo` | The app's parts, one per file: `Rooms` (the speakers you ticked, which play together once there are two, and speaker volume), `VolumeKeys` (keeping the playing speakers' balance as the volume keys move them), `Mixer` (apps), `Devices` (outputs and their levels), `Engines` (which engines run, and their health) with `EnginePlan` (which ones are needed, a pure function), `Alignment` (Align and its sync check), `SoundMenuDriver`, `Problems` (what went wrong last, and which row of the menu shows it) and `SettingsStore`. `KodoModel` creates them and carries changes between them. |
 | `Driver` | The audio driver behind Kodo's entry in the Sound output list, in C. |
-| `Controls` | The Speaker Sync control for Control Center, an app extension. |
 | `Tests` | `KodoCoreTests` for the signal processing, `KodoTests` for the app. |
 
 ## How it works
 
 **Capturing audio.** Kodo uses Core Audio process taps. A muted tap captures
 audio and stops it from reaching the speakers directly, so Kodo can replay it
-however it likes. With Speaker Sync on there's one global tap for everything,
-plus a tap for each app whose volume you changed; the global tap excludes those
-apps so nothing is captured twice. With Sync off there's no global tap, only
-the adjusted apps, and everything else plays normally. When nothing needs Kodo,
+however it likes. While speakers play together there's one global tap for
+everything, plus a tap for each app whose volume you changed; the global tap
+excludes those apps so nothing is captured twice. With one speaker there's no
+global tap, only the adjusted apps, and everything else plays normally. When nothing needs Kodo,
 no engine runs at all.
 
-**Engines.** Kodo runs an engine only when something needs one: one for Speaker
-Sync or for adjusted apps on the Mac's output, plus one per speaker that an app
-is sent to. Each engine has its own aggregate and taps, and the Sync engine's
-global tap leaves out every app another engine captures.
+**Engines.** Kodo runs an engine only when something needs one: one for the
+speakers playing together or for adjusted apps on the Mac's output, plus one per
+speaker that an app is sent to. Each engine has its own aggregate and taps, and
+the sync engine's global tap leaves out every app another engine captures.
 
 **Changing taps live.** A tap's exclusions can't change while it's in use, so
 `TapRouter` builds a new global tap and swaps the aggregate's whole tap list in
@@ -75,9 +74,9 @@ delay buffers carry on.
 **Keeping speakers in step.** All outputs and taps join one private aggregate
 device, which puts them on a single clock. Drift compensation resamples every
 member except the clock device, so they stay aligned over long sessions. The
-clock is the group's lead speaker, which Kodo always picks: the wireless speaker with the
+clock is the lead speaker, which Kodo always picks: the wireless speaker with the
 most delay, because a Bluetooth link is the part most likely to crackle when
-its audio is resampled, while wired speakers take resampling in stride. Groups
+its audio is resampled, while wired speakers take resampling in stride. Sets
 with a wireless speaker also get a 1024-frame IO buffer for slack. Kodo watches
 every device an engine plays through, and rebuilds the engine when one changes
 its sample rate or channels mid-stream, as Bluetooth does when it renegotiates
@@ -86,15 +85,15 @@ aggregate also pads faster members to match the slowest one's reported
 latency, which gets speakers roughly in step before any measuring.
 
 **Dropouts.** Kodo can't see radio packets a speaker loses, only what shows
-on the Mac's side: a gap in the Sync engine's timeline (charged to the lead,
-whose clock the group runs on, so a stall in its link shows up there), a
-speaker restarting its stream mid-song, and a speaker falling out of the group.
+on the Mac's side: a gap in the sync engine's timeline (charged to the lead,
+whose clock the others run on, so a stall in its link shows up there), a
+speaker restarting its stream mid-song, and a speaker falling out of the set.
 `DropoutLog` counts them per speaker, a burst within 5 s as one, and a speaker
 with three in ten minutes is shown as cutting out.
 
 **Volume.** Speaker sliders drive each device's own volume and mute. The volume
-keys only change the Mac's output, so while Sync plays, Kodo watches that
-device and applies the same change to the rest of the group, keeping each
+keys only change the Mac's output, so while speakers play together, Kodo watches
+that device and applies the same change to the rest of them, keeping each
 speaker's share of the output's volume. Moving a speaker in Kodo sets a new
 balance. A Bluetooth speaker reports a fast slider drag back late, up to 0.6 s
 behind, so for 1.5 s after Kodo sets a speaker's volume its readings count as
@@ -105,22 +104,14 @@ Sound menu, so Kodo can install a small AudioServerPlugIn driver
 (`Driver/KodoDriver.c`) into `/Library/Audio/Plug-Ins/HAL`. It adds a stereo
 output called Kodo that plays nothing: it keeps time for the apps that play to
 it, and carries a volume and a mute. Kodo's global tap captures those apps
-anyway, so the device is a switch: picking Kodo turns Speaker Sync on, picking
-any other output turns it off, and turning Sync on or off in Kodo moves the
-Mac's output to match. Its volume and mute pass on to the group like the
-volume keys do. Kodo sets the device's rate to the lead's, and hands the Mac
+anyway, so the device is a switch: picking Kodo brings back the speakers you
+last played together, picking any other output ticks just that one, and ticking
+a second speaker in Kodo moves the Mac's output to Kodo. Without the driver,
+speakers playing together put the Mac's output on their lead. Its volume and
+mute pass on to the playing speakers like the volume keys do. Kodo sets the device's rate to the lead's, and hands the Mac
 back to a real speaker when it quits so nothing is left silent. Installing
 needs an administrator's password and restarts `coreaudiod`, after which Kodo
 relaunches, since every device and tap it held is gone.
-
-**The Control Center control.** `Controls` is a WidgetKit extension with one
-`ControlWidgetToggle`. macOS only loads sandboxed extensions, so it can't
-reach Kodo directly: Kodo writes whether Sync is on and the group's name to its
-own preferences, which the extension may read through a read-only
-shared-preference entitlement, and asks WidgetKit to reload the control. The
-control switches Sync by opening `kodo://sync/on` or `kodo://sync/off`, which
-also launches Kodo when it isn't running. Ad-hoc signing is enough for macOS to
-list it under Edit Controls.
 
 **Aligning.** Reported latencies are approximate; the aggregate ignores the
 built-in speakers' stream latency, for one. Align plays a 0.4 s
@@ -128,12 +119,12 @@ logarithmic sweep through one speaker at a time and records the microphone in
 a separate callback. Both sides are stamped with host time, so an FFT
 cross-correlation gives each speaker's arrival time. Five runs per speaker,
 combined by median, become a per-speaker delay in the shared delay line.
-Results belong to the group, since the aggregate pads each speaker differently
-depending on its company, and to the lead they were measured with, since
+Results belong to the exact set of speakers playing, since the aggregate pads
+each speaker differently depending on its company, and to the lead they were measured with, since
 resampling adds a little delay to every other speaker. A speaker's runs must
 agree: five chirps, at least three within 3 ms.
 
-**The sync check.** Every ten minutes while an aligned group plays, Kodo records
+**The sync check.** Every ten minutes while aligned speakers play together, Kodo records
 three seconds of the microphone and compares it with what it played, using
 GCC-PHAT, which keeps only the phase of the cross spectrum so every speaker's
 arrival becomes a sharp spike even in music. To tell the spikes apart, it moves
@@ -154,13 +145,13 @@ over one buffer, so the moves don't click.
   that changes on a timer out of it; a repeating SwiftUI animation once kept
   Kodo at 20% CPU. Put continuous animation in AppKit layers, as
   `PlayingBars` does. With the menu closed, Kodo should sit well under 1%
-  CPU while Sync plays.
+  CPU while speakers play together.
 - Listen, don't poll. Apps, playback, devices and levels all reach Kodo through
   Core Audio listeners and the list of running apps, so an idle Kodo with the
   menu closed wakes for nothing. The only repeating timers are the dropout check
-  and the sync check, both only while Sync plays. The sync check only listens once the speakers playing are aligned.
-- Give `Binding(get:set:)` a closure, `set: { model.rooms.choose($0) }`, never a bare
-  method like `set: model.rooms.choose`. Swift 6.3, which CI uses, crashes while
+  and the sync check, both only while speakers play together. The sync check only listens once the speakers playing are aligned.
+- Give `Binding(get:set:)` a closure, `set: { model.setLaunchesAtLogin($0) }`, never a
+  bare method like `set: model.setLaunchesAtLogin`. Swift 6.3, which CI uses, crashes while
   building the conversion for a main-actor method passed that way.
 
 ## Branches and releases

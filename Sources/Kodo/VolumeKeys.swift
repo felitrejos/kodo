@@ -1,8 +1,8 @@
 import CoreAudio
 
-/// The volume keys and Control Center change only the Mac's output. While Sync plays, Kodo
-/// carries the same change over to every other speaker in the group, keeping their balance,
-/// so the keys turn the whole group up and down, speakers without a volume of their own too.
+/// The volume keys and Control Center change only the Mac's output. While speakers play
+/// together, Kodo carries the same change over to the others, keeping their balance, so the
+/// keys turn them all up and down, speakers without a volume of their own too.
 @MainActor
 final class VolumeKeys {
     private let devices: Devices
@@ -18,9 +18,9 @@ final class VolumeKeys {
         self.devices = devices
     }
 
-    /// Notes how loud each group speaker is next to the Mac's output, the balance the volume
+    /// Notes how loud each of `speakers` is next to the Mac's output, the balance the volume
     /// keys keep. Called after anything that changes it on purpose.
-    func remember(group: [AudioDevice]) {
+    func remember(_ speakers: [AudioDevice]) {
         guard let defaultOutputID = devices.defaultOutputID else {
             return
         }
@@ -29,12 +29,12 @@ final class VolumeKeys {
         guard let level = followedVolume else {
             return
         }
-        balance.remember(level: level, volumes: levels(of: group))
+        balance.remember(level: level, volumes: levels(of: speakers))
     }
 
-    /// Takes in the Mac output's current level, and while Sync plays `group`, carries a change
-    /// over to the group's other speakers.
-    func follow(group: [AudioDevice]?) {
+    /// Takes in the Mac output's current level, and while `together` play in sync, carries a
+    /// change over to the others.
+    func follow(_ together: [AudioDevice]?) {
         guard settleTask == nil, let output = devices.defaultOutput, !devices.isSettling(output.id) else {
             return
         }
@@ -46,10 +46,10 @@ final class VolumeKeys {
         // The menu bar icon and the output's slider show these, and with the menu closed
         // following the output's level is what keeps them current.
         devices.note(volume: volume, muted: muted, of: output.id)
-        guard let group, let volume, let previous = followedVolume else {
+        guard let together, let volume, let previous = followedVolume else {
             return
         }
-        let others = group.filter { $0.id != output.id }
+        let others = together.filter { $0.id != output.id }
 
         if let muted, let wasMuted = followedMute, muted != wasMuted {
             for other in others {
@@ -68,11 +68,11 @@ final class VolumeKeys {
 
     /// You moved one speaker on purpose, which sets a new balance for the keys to keep. When
     /// it's the Mac's output, the balance waits until Kodo's own writes stop echoing back.
-    func moved(_ output: AudioDevice, group: @escaping () -> [AudioDevice]) {
+    func moved(_ output: AudioDevice, speakers: @escaping () -> [AudioDevice]) {
         if output.id == devices.defaultOutputID {
-            settle(group: group)
+            settle(speakers: speakers)
         }
-        remember(group: group())
+        remember(speakers())
     }
 
     func setMute(_ muted: Bool, for output: AudioDevice) {
@@ -84,7 +84,7 @@ final class VolumeKeys {
 
     /// Ignores the Mac output's volume changes until Kodo's own writes stop echoing back, then
     /// takes the level the speaker settled on as the new balance, never as a key press.
-    private func settle(group: @escaping () -> [AudioDevice]) {
+    private func settle(speakers: @escaping () -> [AudioDevice]) {
         settleTask?.cancel()
         settleTask = Task { [weak self] in
             try? await Task.sleep(for: Devices.volumeSettleTime)
@@ -95,7 +95,7 @@ final class VolumeKeys {
             if let output = devices.defaultOutput, let settled = devices.readLevel(of: output).volume {
                 devices.note(volume: settled, muted: nil, of: output.id)
             }
-            remember(group: group())
+            remember(speakers())
         }
     }
 

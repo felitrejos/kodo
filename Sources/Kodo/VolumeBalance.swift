@@ -1,7 +1,7 @@
 import CoreAudio
 
-/// Each group speaker's volume as a share of the Mac output's, so the volume keys can move
-/// the whole group without changing its balance.
+/// Each speaker's volume as a share of the Mac output's, so the volume keys can move speakers
+/// playing together without changing their balance.
 struct VolumeBalance {
     typealias Level = (id: AudioObjectID, volume: Float)
 

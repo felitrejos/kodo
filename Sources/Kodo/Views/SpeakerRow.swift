@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// One speaker. Clicking it adds it to the room or takes it out; while Sync is off it makes
-/// the speaker the Mac's output.
+/// One speaker. Clicking ticks it or takes its tick off, and Option-click plays through it
+/// alone. Two or more ticked play together in sync.
 struct SpeakerRow: View {
     let model: KodoModel
     let output: AudioDevice
@@ -47,18 +47,19 @@ struct SpeakerRow: View {
             }
         }
         .panelRow(Self.id(output), highlight: $highlight)
-        .onTapGesture(perform: choose)
+        .onTapGesture(perform: click)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(volumeDescription)
         .accessibilityHint(hint)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
-        .accessibilityAction { choose() }
+        .accessibilityAction { toggle() }
         .accessibilityAdjustableAction(adjust)
         .accessibilityActions {
             if model.rooms.volume(for: output) != nil {
                 Button(model.rooms.isMuted(output) ? "Unmute" : "Mute", action: toggleMute)
             }
+            Button("Play Only Here", action: playOnly)
             Button("Details", action: showInspector)
             Button("Hide from Kodo", action: hide)
         }
@@ -66,6 +67,8 @@ struct SpeakerRow: View {
             DeviceInspector(model: model, output: output)
         }
         .contextMenu {
+            Button("Play Only Here", systemImage: "speaker.wave.2", action: playOnly)
+            Divider()
             Button("Details…", systemImage: "info.circle", action: showInspector)
             Button("Hide from Kodo", systemImage: "eye.slash", action: hide)
         }
@@ -91,24 +94,38 @@ struct SpeakerRow: View {
     }
 
     private var isActive: Bool {
-        model.rooms.isActive(output)
+        model.rooms.isTicked(output)
     }
 
     private var hint: String {
-        guard model.rooms.isSyncOn else {
-            return isActive ? "" : "Plays through this speaker"
+        guard isActive else {
+            return "Plays through it too"
         }
-        return model.rooms.isSelected(output) ? "Takes it out of the room" : "Adds it to the room"
+        return model.rooms.playsTogether ? "Stops playing through it" : ""
     }
 
-    /// Only while it's playing in the group, where the dropouts were heard.
+    /// Only while it plays together with others, where the dropouts were heard.
     private var isCuttingOut: Bool {
-        model.rooms.isSyncOn && model.rooms.isSelected(output) && model.engines.isCuttingOut(output)
+        model.rooms.playsTogether && isActive && model.engines.isCuttingOut(output)
     }
 
-    private func choose() {
+    private func click() {
+        if NSEvent.modifierFlags.contains(.option) {
+            playOnly()
+        } else {
+            toggle()
+        }
+    }
+
+    private func toggle() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.rooms.choose(output)
+            model.rooms.toggle(output)
+        }
+    }
+
+    private func playOnly() {
+        withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+            model.rooms.playOnly(output)
         }
     }
 

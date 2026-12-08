@@ -2,12 +2,12 @@ import CoreAudio
 
 /// Which engines have to run for what you asked Kodo to do.
 enum EnginePlan {
-    /// A wireless group gets a roomier IO buffer: drift correction gets more slack, and the
+    /// Wireless speakers playing together get a roomier IO buffer: drift correction gets more slack, and the
     /// extra 12 ms is nothing next to Bluetooth's quarter of a second.
     static let wirelessBufferFrames: UInt32 = 1024
 
     /// - Parameters:
-    ///   - sync: The group's speakers and the lead they follow, while Sync plays them.
+    ///   - sync: The speakers playing together and the lead they follow.
     ///   - destinations: Where the apps Kodo captures are sent.
     ///   - levelled: The UIDs of speakers Kodo turns up or down itself. When the Mac plays
     ///     through one, Kodo captures everything to set its level.

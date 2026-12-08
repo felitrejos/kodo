@@ -16,7 +16,6 @@ cd "$(dirname "$0")/.."
 app=build/Kodo.app
 sign() { codesign --force --sign "Kodo Code Signing" --keychain "$keychain" --options runtime --timestamp=none "$@"; }
 sign "$app/Contents/Resources/Kodo.driver"
-sign --entitlements Controls/KodoControls.entitlements "$app/Contents/PlugIns/KodoControls.appex"
 sign --entitlements Resources/Kodo.entitlements "$app"
 codesign --verify --strict --deep -R "=$(cat scripts/app.requirement)" "$app"
 

@@ -40,7 +40,7 @@ struct DevicesTests {
 
     @Test func kodosMuteLeavesASpeakersOwnVolumeAlone() {
         let dac = AudioDevice(id: 6, uid: "dac", name: "USB DAC", transport: .usb, outputChannels: 2, inputChannels: 0, hasOwnMute: false)
-        let model = KodoModel(previewOutputs: [dac], apps: [], settings: KodoSettings(), isSyncOn: false, defaultOutputID: dac.id)
+        let model = KodoModel(previewOutputs: [dac], apps: [], settings: KodoSettings(), defaultOutputID: dac.id)
         model.devices.writeMute(true, to: dac)
         #expect(model.devices.kodoGains == [dac.uid: 0])
         model.devices.writeMute(false, to: dac)

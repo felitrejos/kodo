@@ -7,9 +7,7 @@ enum Design {
     static let panelCornerRadius: CGFloat = 16
     static let maxPanelHeight: CGFloat = 560
     static let maxPanelScreenShare: CGFloat = 0.7
-    static let headingHeight: CGFloat = 40
     static let rowHeight: CGFloat = 34
-    static let headingInset: CGFloat = 16
     static let listInset: CGFloat = 8
     static let rowInset: CGFloat = 8
     static let rowVerticalPadding: CGFloat = 6

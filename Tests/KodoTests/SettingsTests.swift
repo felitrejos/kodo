@@ -39,6 +39,22 @@ struct SettingsTests {
         #expect(settings.alignments.first?.drifts == ["klipsch": 0.002])
     }
 
+    @Test func syncOnWithAGroupCarriesOverAsTheTicks() throws {
+        let active = UUID()
+        let groups = #"[{"id":"\#(UUID())","name":"Desk","outputs":["klipsch"]},{"id":"\#(active)","name":"Living Room","outputs":["speakers","klipsch"]}]"#
+        let on = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true,"activeGroupID":"\#(active)","groups":\#(groups)}"#.utf8))
+        #expect(on.ticks == ["speakers", "klipsch"])
+        #expect(on.lastTogether == ["speakers", "klipsch"])
+        let off = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":false,"activeGroupID":"\#(active)","groups":\#(groups)}"#.utf8))
+        #expect(off.ticks.isEmpty)
+        #expect(off.lastTogether == ["speakers", "klipsch"])
+        let one = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true,"groups":[{"id":"\#(UUID())","name":"Desk","outputs":["klipsch"]}]}"#.utf8))
+        #expect(one.ticks == ["klipsch"])
+        #expect(one.lastTogether.isEmpty)
+        let beforeGroups = try JSONDecoder().decode(KodoSettings.self, from: Data(#"{"syncEnabled":true,"selectedOutputs":["speakers","klipsch"]}"#.utf8))
+        #expect(beforeGroups.ticks == ["speakers", "klipsch"])
+    }
+
     @Test func aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumes() throws {
         let suiteName = "KodoTests.aNewLaunchDropsWildAlignmentsAndUntouchedFullVolumes"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -82,7 +98,7 @@ struct SettingsTests {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let store = SettingsStore(defaults: defaults)
         store.settings.skippedDriverVersion = "2"
-        store.settings.syncEnabled = true
+        store.settings.ticks = ["klipsch"]
         #expect(KodoSettings.load(from: defaults).skippedDriverVersion == nil)
         let deadline = ContinuousClock.now + .seconds(5)
         while KodoSettings.load(from: defaults).skippedDriverVersion == nil, ContinuousClock.now < deadline {
@@ -90,7 +106,7 @@ struct SettingsTests {
         }
         let saved = KodoSettings.load(from: defaults)
         #expect(saved.skippedDriverVersion == "2")
-        #expect(saved.syncEnabled)
+        #expect(saved.ticks == ["klipsch"])
     }
 
     @Test func savingNowWritesAtOnce() throws {

@@ -48,10 +48,10 @@ So the plan copies Magi's structure. Plain rows carry the content, and actions g
 
 One focus, so the icon earns its place every day:
 
-> **Kodo: one beat for everything your Mac hears and plays.** Rooms of speakers in sync and a volume for every app, all in one native menu.
+> **Kodo: one beat for everything your Mac hears and plays.** Every speaker you tick in sync, and a volume for every app, all in one native menu.
 
 **Keep and lead with (what only Kodo does):**
-- Rooms. Rename "groups" to rooms; each is a set of speakers in sync.
+- Speakers in sync. Step 10 replaced named groups with ticking the speakers you want.
 - Automatic alignment. Merge Fine-tune and Keep in Sync into one action.
 
 **Keep, with less on screen:**
@@ -67,7 +67,7 @@ One focus, so the icon earns its place every day:
 
 | Today | Change |
 |---|---|
-| Four ways to turn Sync on (switch, Control Center, picking Kodo in the Sound menu, the offer card) | One idea of "on": a room is playing. Keep the panel and the Control Center control. The Sound menu keeps the driver: picking Kodo there plays the room. |
+| Four ways to turn Sync on (switch, Control Center, picking Kodo in the Sound menu, the offer card), plus named groups | No "on" at all: you tick the speakers you want, and two or more play in sync. The switch, the groups and the Control Center control are gone (step 10). The Sound menu keeps the driver: picking Kodo there brings back the speakers you last played together. |
 | Fine-tune, plus Keep in Sync in the ⋯ menu, plus ±2 ms Nudge in the details popover | One "Align" action. Keep in Sync becomes how it works, not a hidden switch. Drop Nudge (the trims it stores have no reset). Done in step 7: the Align row and its sync check have no switch, and saved trims carry over as automatic corrections. |
 | Sample-rate picker in the details popover | Removed in step 1 (21b5959). The popover shows the rate read-only. |
 | One-time "Add Kodo to the Sound menu" card | Move to the first launch and the right-click menu. Done in step 7 as a launch alert, which the quick wins removed: it asked for a password before you'd used Kodo. The right-click item and Settings offer it; launch asks only to update an installed driver. |
@@ -79,28 +79,26 @@ One focus, so the icon earns its place every day:
 ## The new panel (left click)
 
 ```
-Speaker Sync                          [on]   ← like Wi-Fi's header; a grey note only when Sync needs you
-  🔈 MacBook Pro Speakers     ──────●─────    plain rows, no cards
-  🔊 Klipsch KD-400           ────●───────    one line; a subtitle only for "Cutting out"
-  ○  AirPods Pro                              not in the room, dimmed
+Speakers
+  🔈 MacBook Pro Speakers     ──────●─────    ticked; plain rows, no cards
+  🔊 Klipsch KD-400           ────●───────    one line; a subtitle only for "Cutting out" or a problem
+  ○  AirPods Pro                              not ticked, dimmed
 Apps
   Dia ıl.                     ───●────────    playing bars beside the name; apps listed by name
   Discord        muted        ●───────────
   Music                       ────────●──|    past the notch = boosted
 ```
 
-- **Clicks:** click a speaker to add it to or remove it from the room. Drag or scroll to set volume. Right-click a row for Details, Play Through…, Hide.
-- **Look:** Magi's grid. 360 pt wide; a semibold body-size heading, like Wi-Fi's and Bluetooth's; body titles; secondary subheadline subtitles; monospaced digits; soft-pill hover; no lines between sections; a single glass surface.
+- **Clicks:** click a speaker to tick it or take its tick off; the last tick stays. Option-click, or Play Only Here in its right-click menu, plays through it alone. Drag or scroll to set volume. Right-click a row for Details, Play Through…, Hide.
+- **Problems** show in the row they concern, and the microphone one offers Open Settings. Anything about no one row shows at the top.
+- **Look:** Magi's grid. 360 pt wide; "Speakers" and "Apps" section labels; body titles; secondary subheadline subtitles; monospaced digits; soft-pill hover; no lines between sections; a single glass surface.
 - **Playing indicator:** Apple-style bars bouncing on a fixed loop, drawn by Core Animation, so they cost Kodo next to nothing and exist only while the panel is open. Never driven by the audio: metering every app's sound just to draw it would bring back the CPU cost the earlier versions had. Still under Reduce Motion.
 - **Keyboard:** arrows move between rows, left and right change volume, Return toggles, Escape closes.
 
 **Right-click menu on the icon** (a real `NSMenu`, as the HIG asks):
 
 ```
-Rooms ▸   ✓ Living Room / Desk / New Room… / Rename… / Delete
-Align Speakers
-Turn Sync Off
-───
+Add Kodo to Sound Menu…   (only until it's there)
 Settings…   ⌘,
 Quit Kodo   ⌘Q
 ```
@@ -125,7 +123,7 @@ Their marks are other studios' work, so Kodo's is original and only shares the s
 - **A new README and screenshots** once the panel is in place.
 
 Where the sliced barrel now lives, replacing the old drum everywhere:
-- `Resources/Symbols.xcassets`: the `kodo` and `kodo.slash` symbols, shared by the menu bar glyph (`MenuBarIcon`) and the Control Center Speaker Sync control.
+- `Resources/Symbols.xcassets`: the `kodo` and `kodo.slash` symbols, used by the menu bar glyph (`MenuBarIcon`).
 - `Resources/AppIcon.icon`: the Icon Composer app icon. The build turns it into `Assets.car` and `AppIcon.icns` in both the app and the Sound-menu driver, which hands the icns to the Sound list.
 - `README.md`: `assets/icon.png`, exported from the icon, and screenshots that `Snapshots.panel()` writes.
 
@@ -170,6 +168,7 @@ Each step is a commit or a small series, merged only on your yes.
 7. **Cuts and merges** from the table above.
 8. **Dropped.** The microphone section, device priority and scenes, with their Control Center controls, were built, then removed at your request.
 9. **Identity**, done: glyph, app icon, README, screenshots.
+10. **Tick the speakers you want.** Replaces the Speaker Sync switch and named groups, as you asked: one ticked speaker plays like any Mac output, two or more play in sync. Problems show in their own row. Alignment belongs to the exact set of speakers playing, and old groups carry theirs over. The Control Center control goes.
 
 **Verification for every step:**
 - `xcodebuild test`.

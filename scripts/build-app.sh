@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Builds build/Kodo.app from project.yml: the app, its Sound output driver and its Control
-# Center control, for Apple silicon and Intel. Pass --install to copy it to /Applications.
+# Builds build/Kodo.app from project.yml: the app and its Sound output driver, for Apple
+# silicon and Intel. Pass --install to copy it to /Applications.
 #
 # A local build is signed ad hoc, so macOS asks for the microphone and audio capture
 # permissions again after each rebuild. Releases are signed by scripts/release.sh.

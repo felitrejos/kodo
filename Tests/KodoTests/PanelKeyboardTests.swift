@@ -17,13 +17,13 @@ struct PanelKeyboardTests {
         #expect(try abs(#require(model.rooms.volume(for: speakers)) - 0.65) < 0.0001)
     }
 
-    @Test func returnTakesTheHighlightedSpeakerOutOfTheRoom() async throws {
+    @Test func returnTakesTheHighlightedSpeakersTickOff() async throws {
         let model = PreviewData.model()
         let panel = try await show(model)
         defer { panel.orderOut(nil) }
         try panel.press(.down)
         try panel.press(.return)
-        #expect(!model.rooms.isSelected(speakers))
+        #expect(!model.rooms.isTicked(speakers))
     }
 
     @Test func returnWithNothingHighlightedDoesNothing() async throws {
@@ -31,7 +31,7 @@ struct PanelKeyboardTests {
         let panel = try await show(model)
         defer { panel.orderOut(nil) }
         try panel.press(.return)
-        #expect(model.rooms.isSelected(speakers))
+        #expect(model.rooms.isTicked(speakers))
     }
 
     @Test func returnOnTheFirstAppMutesIt() async throws {

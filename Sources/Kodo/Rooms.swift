@@ -1,11 +1,11 @@
 import CoreAudio
 import KodoCore
 
-/// The saved groups of speakers, whether Speaker Sync plays the active one, and how its
-/// speakers line up and balance.
+/// The speakers you ticked, which play together in sync once there are two, and how they
+/// line up and balance.
 @MainActor
 final class Rooms {
-    /// Told when a change needs the engines or Control Center to catch up.
+    /// Told when a change needs the engines to catch up.
     var changed: (AudioChange) -> Void = { _ in }
     private let store: SettingsStore
     private let devices: Devices
@@ -19,73 +19,65 @@ final class Rooms {
         volumeKeys = VolumeKeys(devices: devices)
     }
 
-    /// Picks Sync up where Kodo left it.
-    /// - Parameter selectsKodoOutput: Kodo was just added to the Sound list, which is a wish
-    ///   to play through it.
-    func startUp(selectsKodoOutput: Bool) {
-        if selectsKodoOutput {
-            store.settings.syncEnabled = store.settings.syncEnabled || devices.kodoOutput != nil
+    /// Picks up where Kodo left off. The first launch ticks the speaker the Mac plays through.
+    func startUp() {
+        let current = devices.outputs.first { $0.id == AudioDevice.defaultOutputID }
+        if store.settings.ticks.isEmpty {
+            store.settings.ticks = firstTicks(playingOn: current)
         }
-        // Sync was on when Kodo last quit, and quitting handed the Mac back to a speaker.
-        if store.settings.syncEnabled, let kodoOutput = devices.kodoOutput, AudioDevice.defaultOutputID != kodoOutput.id {
-            if let current = devices.outputs.first(where: { $0.id == AudioDevice.defaultOutputID }) {
-                store.settings.lastOutputUID = current.uid
-            }
+        // Kodo last quit while speakers played together, which handed the Mac to one of them.
+        if playsTogether, let kodoOutput = devices.kodoOutput, current != nil {
             try? kodoOutput.makeDefaultOutput()
         }
     }
 
+    /// The Mac's output, else the speakers you last played together, else the built-in ones.
+    private func firstTicks(playingOn current: AudioDevice?) -> Set<String> {
+        if let current {
+            return [current.uid]
+        }
+        if !store.settings.lastTogether.isEmpty {
+            return store.settings.lastTogether
+        }
+        return Set(devices.outputs.filter { $0.transport == .builtIn }.prefix(1).map(\.uid))
+    }
+
     // MARK: - State for the menu
 
-    var group: SpeakerGroup {
-        store.settings.activeGroup
+    /// Two or more speakers ticked, which play together in sync.
+    var playsTogether: Bool {
+        store.settings.ticks.count > 1
     }
 
-    var groups: [SpeakerGroup] {
-        store.settings.groups
-    }
-
-    /// Whether you turned Sync on, whether or not its speakers are here.
-    var isSyncEnabled: Bool {
-        store.settings.syncEnabled
-    }
-
-    /// On while you want it and the group has a speaker connected, or no speakers yet, so you
-    /// can pick them. When a group's speakers all leave it pauses, and it picks up again as
-    /// soon as one reconnects.
-    var isSyncOn: Bool {
-        store.settings.syncEnabled && (!activeOutputs.isEmpty || group.outputs.isEmpty)
-    }
-
-    /// Sync is wanted but every speaker in the group is away.
-    var isSyncPaused: Bool {
-        store.settings.syncEnabled && !isSyncOn
-    }
-
-    /// Sync with speakers to play through, which is when the engine plays the group.
-    var isSyncPlaying: Bool {
-        isSyncOn && !activeOutputs.isEmpty
-    }
-
-    /// The group's speakers that are connected right now, in the order Core Audio lists them.
+    /// The ticked speakers that are connected right now, in the order Core Audio lists them.
     var activeOutputs: [AudioDevice] {
-        devices.listedOutputs.filter { group.outputs.contains($0.uid) }
+        devices.listedOutputs.filter(isTicked)
+    }
+
+    /// The speakers playing in sync, or nil while one speaker plays on its own.
+    var outputsInSync: [AudioDevice]? {
+        let active = activeOutputs
+        return playsTogether && !active.isEmpty ? active : nil
+    }
+
+    func isTicked(_ output: AudioDevice) -> Bool {
+        store.settings.ticks.contains(output.uid)
     }
 
     var needsCalibration: Bool {
         activeOutputs.count > 1 && activeOutputs.contains { measurements[$0.uid] == nil }
     }
 
-    /// Everything you hear is muted: every speaker Sync plays, or the Mac's output.
+    /// Everything you hear is muted: every speaker playing together, or the Mac's output.
     var isSoundMuted: Bool {
-        if isSyncPlaying {
-            return activeOutputs.allSatisfy(isMuted)
+        if let outputsInSync {
+            return outputsInSync.allSatisfy(isMuted)
         }
         let output = devices.outputs.first { $0.id == devices.defaultOutputID }
         return output.map(isMuted) == true
     }
 
-    /// The speaker the group follows: its clock drives the others. Kodo picks the wireless
+    /// The speaker the others follow: its clock drives theirs. Kodo picks the wireless
     /// speaker with the most delay, usually the one the rest already wait for, because a
     /// Bluetooth link is the part most likely to crackle when its audio is resampled; wired
     /// speakers take resampling in stride. Align then lines the rest up with it.
@@ -117,7 +109,7 @@ final class Rooms {
         return alignment.measurements
     }
 
-    /// How long each playing speaker waits so the group sounds as one.
+    /// How long each playing speaker waits so they sound as one.
     var delays: [String: Double] {
         let active = activeOutputs
         let latencies = Dictionary(uniqueKeysWithValues: active.compactMap { output in
@@ -129,15 +121,6 @@ final class Rooms {
             delays[output.uid] = max(drifts[output.uid] ?? 0, 0)
         }
         return delays
-    }
-
-    /// Whether a speaker is lit: part of the group with Sync on, the Mac's output with it off.
-    func isActive(_ output: AudioDevice) -> Bool {
-        isSyncOn ? isSelected(output) : output.id == devices.defaultOutputID
-    }
-
-    func isSelected(_ output: AudioDevice) -> Bool {
-        group.outputs.contains(output.uid)
     }
 
     func measurement(for output: AudioDevice) -> Measurement? {
@@ -152,101 +135,59 @@ final class Rooms {
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
     /// volume of its own uses Kodo's. Nil when the row has no slider.
     func volume(for output: AudioDevice) -> Float? {
-        isActive(output) ? devices.volume(of: output) : nil
+        isTicked(output) ? devices.volume(of: output) : nil
     }
 
     func isMuted(_ output: AudioDevice) -> Bool {
         devices.isMuted(output)
     }
 
-    // MARK: - Groups
-
-    func selectGroup(_ id: SpeakerGroup.ID) {
-        guard store.settings.groups.contains(where: { $0.id == id }) else {
-            return
-        }
-        problems.clear()
-        store.settings.activeGroupID = id
-        changed(.engines)
-        rememberBalance()
-        changed(.syncState)
-    }
-
-    /// Starts an empty group and switches to it, so you can pick its speakers right away. A
-    /// blank name takes the next free "Group N".
-    func addGroup(named name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let group = SpeakerGroup(name: trimmed.isEmpty ? nextFreeGroupName : trimmed)
-        store.settings.groups.append(group)
-        selectGroup(group.id)
-    }
-
-    private var nextFreeGroupName: String {
-        let taken = Set(store.settings.groups.map(\.name))
-        return (2...).lazy.map { "Group \($0)" }.first { !taken.contains($0) }!
-    }
-
-    func renameGroup(to name: String) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else {
-            return
-        }
-        store.settings.activeGroup.name = trimmed
-        changed(.syncState)
-    }
-
-    func deleteGroup() {
-        guard store.settings.groups.count > 1 else {
-            return
-        }
-        let deleted = store.settings.activeGroupID
-        store.settings.groups.removeAll { $0.id == deleted }
-        selectGroup(store.settings.groups[0].id)
-    }
-
     // MARK: - Speakers
 
-    func setSyncOn(_ on: Bool) {
-        problems.clear()
-        store.settings.syncEnabled = on
-        // With Kodo in the Sound list, Sync on means the Mac plays to Kodo.
-        if on, let kodoOutput = devices.kodoOutput {
-            if let current = devices.outputs.first(where: { $0.id == devices.defaultOutputID }) {
-                store.settings.lastOutputUID = current.uid
-            }
-            makeDefault(kodoOutput)
-        } else if !on {
-            leaveKodoOutput()
+    /// Ticks a speaker or takes its tick off. The last tick on a speaker you can hear stays,
+    /// so something always plays.
+    func toggle(_ output: AudioDevice) {
+        var ticks = store.settings.ticks
+        if ticks.remove(output.uid) == nil {
+            ticks.insert(output.uid)
         }
-        changed(.engines)
-        rememberBalance()
-        changed(.syncState)
+        guard devices.listedOutputs.contains(where: { ticks.contains($0.uid) }) else {
+            return
+        }
+        setTicks(ticks)
     }
 
-    /// Sync couldn't start: turns it off and hands the Mac back to a speaker.
+    /// Plays through this speaker alone.
+    func playOnly(_ output: AudioDevice) {
+        setTicks([output.uid])
+    }
+
+    /// Speakers couldn't start playing together: the lead plays alone, and says why.
     func stopSync(because message: String) {
-        store.settings.syncEnabled = false
-        leaveKodoOutput()
-        changed(.syncState)
+        if let leadSpeaker {
+            store.settings.ticks = [leadSpeaker.uid]
+            makeDefault(leadSpeaker)
+        }
         problems.show(message, about: .general)
     }
 
-    /// With Sync on, adds or removes the speaker from the group. With it off, plays through it.
-    func choose(_ output: AudioDevice) {
+    private func setTicks(_ ticks: Set<String>) {
         problems.clear()
-        if isSyncOn {
-            if store.settings.activeGroup.outputs.remove(output.uid) == nil {
-                store.settings.activeGroup.outputs.insert(output.uid)
-            }
-            changed(.engines)
-            rememberBalance()
-            return
+        store.settings.ticks = ticks
+        if ticks.count > 1 {
+            store.settings.lastTogether = ticks
         }
-        do {
-            try devices.choose(output)
-        } catch {
-            problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
+        if let wantedDefault, wantedDefault.id != devices.defaultOutputID {
+            makeDefault(wantedDefault)
         }
+        changed(.engines)
+        rememberBalance()
+    }
+
+    /// Where the Mac should play: Kodo's output while speakers play together, or their lead
+    /// without it in the Sound menu, so the volume keys reach them. One speaker plays itself.
+    private var wantedDefault: AudioDevice? {
+        playsTogether ? devices.kodoOutput ?? leadSpeaker : activeOutputs.first
     }
 
     func setVolume(_ volume: Float, for output: AudioDevice) {
@@ -315,43 +256,48 @@ final class Rooms {
 
     // MARK: - Volume keys
 
-    /// Notes the group's balance for the volume keys to keep.
+    /// Notes the playing speakers' balance for the volume keys to keep.
     func rememberBalance() {
-        volumeKeys.remember(group: activeOutputs)
+        volumeKeys.remember(activeOutputs)
     }
 
-    /// Carries a change to the Mac output's level over to the group while Sync plays.
+    /// Carries a change to the Mac output's level over to the speakers playing together.
     func followOutputLevel() {
-        volumeKeys.follow(group: isSyncPlaying ? activeOutputs : nil)
+        volumeKeys.follow(outputsInSync)
     }
 
     // MARK: - Kodo in the Sound list
 
-    /// Picking Kodo in the Sound list turns Sync on; picking any other output turns it off.
+    /// Follows a pick in the Sound menu: Kodo brings back the speakers you last played
+    /// together, and any other speaker plays alone. Without Kodo in the Sound menu, speakers
+    /// playing together keep the output Kodo gave the Mac.
     func defaultOutputMoved() {
-        guard let kodoOutput = devices.kodoOutput, let defaultOutputID = devices.defaultOutputID else {
+        guard let defaultOutputID = devices.defaultOutputID else {
             return
         }
-        if defaultOutputID == kodoOutput.id {
-            if !store.settings.syncEnabled {
-                problems.clear()
-                store.settings.syncEnabled = true
+        if let kodoOutput = devices.kodoOutput, defaultOutputID == kodoOutput.id {
+            if !playsTogether {
+                setTicks(store.settings.lastTogether.count > 1 ? store.settings.lastTogether : store.settings.ticks)
             }
-        } else if let output = devices.outputs.first(where: { $0.id == defaultOutputID }) {
-            store.settings.lastOutputUID = output.uid
-            store.settings.syncEnabled = false
+            return
         }
-        changed(.syncState)
+        guard
+            let output = devices.listedOutputs.first(where: { $0.id == defaultOutputID }),
+            devices.kodoOutput != nil || !playsTogether,
+            store.settings.ticks != [output.uid]
+        else {
+            return
+        }
+        setTicks([output.uid])
     }
 
     /// Hands the Mac back to a real speaker if it's playing to Kodo, so it isn't left silent:
-    /// the one it played through before, else the group's lead, else the built-in speakers.
+    /// the lead of the speakers playing, else the built-in speakers.
     func leaveKodoOutput() {
         guard let kodoOutput = devices.kodoOutput, AudioDevice.defaultOutputID == kodoOutput.id else {
             return
         }
-        let target = devices.outputs.first { $0.uid == store.settings.lastOutputUID }
-            ?? leadSpeaker
+        let target = leadSpeaker
             ?? devices.outputs.first { $0.transport == .builtIn }
             ?? devices.outputs.first
         if let target {
@@ -359,11 +305,13 @@ final class Rooms {
         }
     }
 
-    /// Switches the Mac on Kodo's own account, to Kodo's output or a speaker that may be
-    /// hidden, so a failure has no row of its own.
+    /// Switches the Mac on Kodo's own account. A failure belongs to the speaker's row, unless
+    /// it has none: Kodo's own output, or a hidden speaker.
     private func makeDefault(_ output: AudioDevice) {
         do {
             try devices.makeDefault(output)
+        } catch where devices.listedOutputs.contains(output) {
+            problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
         } catch {
             problems.show("Couldn't switch to \(output.name).", about: .general)
         }

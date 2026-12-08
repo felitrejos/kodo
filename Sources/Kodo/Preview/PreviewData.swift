@@ -24,19 +24,15 @@ enum PreviewData {
 
     static var settings: KodoSettings {
         var settings = KodoSettings()
-        var livingRoom = SpeakerGroup(name: "Living Room")
-        livingRoom.outputs = ["speakers", "klipsch"]
-        var aligned = SpeakerSet(speakers: livingRoom.outputs)
+        settings.ticks = ["speakers", "klipsch"]
+        settings.lastTogether = settings.ticks
+        var aligned = SpeakerSet(speakers: settings.ticks)
         aligned.measurements = [
             "speakers": Measurement(latency: 0.2685, spread: 0),
             "klipsch": Measurement(latency: 0.2496, spread: 0.0002),
         ]
         aligned.calibratedAt = .now.addingTimeInterval(-2 * 86_400)
         settings.alignments = [aligned]
-        var desk = SpeakerGroup(name: "Desk")
-        desk.outputs = ["speakers", "airpodsmax"]
-        settings.groups = [livingRoom, desk]
-        settings.activeGroupID = livingRoom.id
         settings.hiddenOutputs = ["display"]
         settings.appVolumes = ["Dia": 0.45, "Discord": 0.8, "Music": 1.3]
         settings.mutedApps = ["Discord"]
@@ -44,9 +40,14 @@ enum PreviewData {
         return settings
     }
 
-    static func model(isSyncOn: Bool = true, kodoOutputStatus: KodoOutput.Status = .unavailable, hiddenApps: Set<String> = []) -> KodoModel {
+    /// The sample panel with `ticks` playing: the Klipsch leads two or more, and the Mac
+    /// plays through a speaker ticked alone.
+    static func model(ticks: Set<String> = ["speakers", "klipsch"], kodoOutputStatus: KodoOutput.Status = .unavailable, hiddenApps: Set<String> = []) -> KodoModel {
         var settings = settings
+        settings.ticks = ticks
         settings.hiddenApps = hiddenApps
-        return KodoModel(previewOutputs: [speakers, klipsch, airPods, airPodsMax, display], apps: apps, settings: settings, isSyncOn: isSyncOn, defaultOutputID: klipsch.id, kodoOutputStatus: kodoOutputStatus)
+        let outputs = [speakers, klipsch, airPods, airPodsMax, display]
+        let playing = ticks.count == 1 ? outputs.first { ticks.contains($0.uid) } : klipsch
+        return KodoModel(previewOutputs: outputs, apps: apps, settings: settings, defaultOutputID: playing?.id, kodoOutputStatus: kodoOutputStatus)
     }
 }

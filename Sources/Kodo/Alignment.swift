@@ -38,7 +38,7 @@ final class Alignment {
 
     /// Aligning lines speakers up against each other, so it takes two playing in sync.
     var canCalibrate: Bool {
-        rooms.isSyncPlaying && rooms.activeOutputs.count >= 2
+        (rooms.outputsInSync?.count ?? 0) > 1
     }
 
     func calibrate() {
@@ -55,7 +55,7 @@ final class Alignment {
 
     // MARK: - Sync check
 
-    /// Whether a check can run now: an aligned group playing, with music to listen to.
+    /// Whether a check can run now: aligned speakers playing together, with music to listen to.
     private var canCheckSync: Bool {
         canCalibrate && !rooms.needsCalibration
             && !isCalibrating && mixer.apps.contains(where: \.isPlaying)

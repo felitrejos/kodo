@@ -14,24 +14,12 @@ final class SoundMenuDriver {
     private let store: SettingsStore
     private let rooms: Rooms
     private let problems: Problems
-    /// Set across the restart that follows adding Kodo to the Sound list.
-    nonisolated private static let selectsAtLaunchKey = "selectsKodoOutputAtLaunch"
 
     init(store: SettingsStore, rooms: Rooms, problems: Problems, status: KodoOutput.Status) {
         self.store = store
         self.rooms = rooms
         self.problems = problems
         self.status = status
-    }
-
-    /// Whether Kodo was just added to the Sound list with Sync on, which is a wish to play
-    /// through it. Answers once.
-    static func takeSelectsAtLaunch() -> Bool {
-        guard UserDefaults.standard.bool(forKey: selectsAtLaunchKey) else {
-            return false
-        }
-        UserDefaults.standard.removeObject(forKey: selectsAtLaunchKey)
-        return true
     }
 
     /// Whether to ask at launch, until you answer, to update Kodo in the Sound list: it's
@@ -45,14 +33,10 @@ final class SoundMenuDriver {
         store.settings.skippedDriverVersion = KodoOutput.bundledVersion
     }
 
-    /// Adds or updates Kodo's driver, then restarts Kodo. After the restart Kodo plays through
-    /// it only if Sync was already on, so it never switches the Mac to a room with no speakers.
+    /// Adds or updates Kodo's driver, then restarts Kodo. After the restart the Mac plays
+    /// through it if speakers play together.
     func install() {
-        let selectsKodoOutput = rooms.isSyncEnabled
-        run {
-            try await KodoOutput.install()
-            UserDefaults.standard.set(selectsKodoOutput, forKey: Self.selectsAtLaunchKey)
-        }
+        run(KodoOutput.install)
     }
 
     func remove() {

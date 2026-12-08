@@ -4,6 +4,4 @@ enum AudioChange {
     case engines
     /// Delays and volumes inside the running engines.
     case mix
-    /// Whether Sync is on, or the group's name: what the Control Center control shows.
-    case syncState
 }

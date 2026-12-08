@@ -4,7 +4,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 struct SoundMenuDriverTests {
     private func model() -> KodoModel {
-        KodoModel(previewOutputs: [], apps: [], settings: KodoSettings(), isSyncOn: false, defaultOutputID: nil)
+        KodoModel(previewOutputs: [], apps: [], settings: KodoSettings(), defaultOutputID: nil)
     }
 
     private func finish(_ model: KodoModel) async {
@@ -41,7 +41,7 @@ struct SoundMenuDriverTests {
         #expect(!PreviewData.model(kodoOutputStatus: .installed).soundMenu.offersUpdate)
         var settings = PreviewData.settings
         settings.skippedDriverVersion = "an older version"
-        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: [], settings: settings, isSyncOn: false, defaultOutputID: PreviewData.speakers.id, kodoOutputStatus: .outdated)
+        let model = KodoModel(previewOutputs: [PreviewData.speakers], apps: [], settings: settings, defaultOutputID: PreviewData.speakers.id, kodoOutputStatus: .outdated)
         #expect(model.soundMenu.offersUpdate)
         model.soundMenu.skipUpdate()
         #expect(!model.soundMenu.offersUpdate)

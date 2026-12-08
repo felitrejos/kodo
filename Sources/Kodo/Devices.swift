@@ -90,7 +90,7 @@ final class Devices {
         store.settings.hiddenOutputs.contains(output.uid)
     }
 
-    /// Takes a speaker out of the menu, its group and app routes, and back to full volume
+    /// Takes a speaker out of the menu and app routes, and back to full volume
     /// where Kodo sets it, since there's no slider left to set it with.
     func hide(_ output: AudioDevice) {
         var settings = store.settings
@@ -101,7 +101,7 @@ final class Devices {
         changed(.engines)
     }
 
-    /// Lists a hidden speaker again, back in its group and app routes.
+    /// Lists a hidden speaker again, back in its app routes.
     func show(_ output: AudioDevice) {
         store.settings.hiddenOutputs.remove(output.uid)
         changed(.engines)
@@ -160,20 +160,16 @@ final class Devices {
         return true
     }
 
+    /// Switches the Mac to `output` on Kodo's own account, noting it so the switch doesn't
+    /// come back as someone else's pick.
     func makeDefault(_ output: AudioDevice) throws {
-        try output.makeDefaultOutput()
-        defaultOutputID = output.id
-        listenToLevels()
-    }
-
-    /// Switches the Mac to `output` the way the Sound menu would, so the switch reaches Kodo
-    /// like any other.
-    func choose(_ output: AudioDevice) throws {
         guard !isPreview else {
             defaultOutputID = output.id
             return
         }
         try output.makeDefaultOutput()
+        defaultOutputID = output.id
+        listenToLevels()
     }
 
     /// Follows every output's level while `watchesAll` is true, as while the menu shows

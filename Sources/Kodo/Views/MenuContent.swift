@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The panel: the Speaker Sync switch, the speakers, then the apps playing. The arrow keys move
-/// between rows and change their volume, Return toggles a row and Escape closes the panel.
+/// The panel: the speakers, ticked where you hear sound, then the apps playing. The arrow keys
+/// move between rows and change their volume, Return toggles a row and Escape closes the panel.
 struct MenuContent: View {
     let model: KodoModel
 
@@ -23,15 +23,15 @@ struct MenuContent: View {
 
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
-            heading
             if let problem = model.problems.problem(about: .general)?.message {
                 ProblemLabel(problem: problem)
                     .font(.subheadline)
-                    .padding(.horizontal, Design.headingInset)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, Design.listInset + Design.rowInset)
+                    .padding(.top, 12)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    section("Speakers")
                     speakers
                     section("Apps")
                     apps
@@ -42,32 +42,7 @@ struct MenuContent: View {
             .scrollBounceBehavior(.basedOnSize)
             .scrollEdgeEffectStyle(.hard, for: .bottom)
         }
-        .animation(Design.animation(reducingMotion: reduceMotion), value: model.rooms.isSyncOn)
-        .animation(Design.animation(reducingMotion: reduceMotion), value: Self.note(for: model.rooms))
-    }
-
-    private var heading: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Speaker Sync")
-                    .font(.body.weight(.semibold))
-                if let note = Self.note(for: model.rooms) {
-                    Text(note)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-            .accessibilityHidden(true)
-            Spacer(minLength: 8)
-            Toggle("Speaker Sync", isOn: Binding(get: { model.rooms.isSyncEnabled }, set: { model.rooms.setSyncOn($0) }))
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .labelsHidden()
-                .accessibilityHint(Self.note(for: model.rooms) ?? "")
-        }
-        .padding(.horizontal, Design.headingInset)
-        .frame(minHeight: Design.headingHeight)
+        .animation(Design.animation(reducingMotion: reduceMotion), value: model.problems.problem(about: .general)?.message)
     }
 
     @ViewBuilder private var speakers: some View {
@@ -98,7 +73,7 @@ struct MenuContent: View {
         var choices = model.devices.listedOutputs.map { output in
             KeyChoice(id: SpeakerRow.id(output)) {
                 withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-                    model.rooms.choose(output)
+                    model.rooms.toggle(output)
                 }
             } adjust: { step in
                 model.rooms.changeVolume(of: output, by: Float(step))
@@ -139,17 +114,6 @@ struct MenuContent: View {
         return .handled
     }
 
-    /// What Sync needs from you, shown under the heading; nothing while all is well.
-    static func note(for rooms: Rooms) -> String? {
-        if rooms.isSyncPaused {
-            return "Waiting for the speakers in \(rooms.group.name)"
-        }
-        if rooms.isSyncOn && rooms.activeOutputs.isEmpty {
-            return "Choose speakers below"
-        }
-        return nil
-    }
-
     private func section(_ title: String) -> some View {
         Text(title)
             .font(.footnote.weight(.semibold))
@@ -168,10 +132,10 @@ private struct KeyChoice {
     var adjust: ((Double) -> Void)?
 }
 
-#Preview("Sync on") {
+#Preview("Together") {
     PanelView(height: Design.maxPanelHeight) { MenuContent(model: PreviewData.model()) }
 }
 
-#Preview("Sync off") {
-    PanelView(height: Design.maxPanelHeight) { MenuContent(model: PreviewData.model(isSyncOn: false)) }
+#Preview("One speaker") {
+    PanelView(height: Design.maxPanelHeight) { MenuContent(model: PreviewData.model(ticks: ["klipsch"])) }
 }

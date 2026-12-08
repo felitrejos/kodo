@@ -13,8 +13,8 @@ struct Snapshots {
         for scheme in [ColorScheme.light, .dark] {
             let suffix = scheme == .light ? "light" : "dark"
             try await shot("menu-sync-\(suffix)", PreviewData.model(), scheme)
-            try await shot("menu-output-\(suffix)", PreviewData.model(isSyncOn: false), scheme)
-            try await shot("no-apps-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: PreviewData.settings, isSyncOn: true, defaultOutputID: PreviewData.klipsch.id, kodoOutputStatus: .unavailable), scheme)
+            try await shot("menu-output-\(suffix)", PreviewData.model(ticks: ["klipsch"]), scheme)
+            try await shot("no-apps-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: [], settings: PreviewData.settings, defaultOutputID: PreviewData.klipsch.id, kodoOutputStatus: .unavailable), scheme)
             try await shot("increase-contrast-\(suffix)", PreviewData.model(), scheme) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
             try await shot("highlight-\(suffix)", PreviewData.model(), scheme, downs: 1)
             try await shot("highlight-contrast-\(suffix)", PreviewData.model(), scheme, downs: 5) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }

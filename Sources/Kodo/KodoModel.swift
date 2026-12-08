@@ -2,10 +2,9 @@ import AppKit
 import CoreAudio
 import Observation
 import ServiceManagement
-import WidgetKit
 
 /// Kodo as a whole: its parts, and what ties them together. The menu reads each part
-/// directly; this carries changes from one part to the engines and Control Center.
+/// directly; this carries changes from one part to the engines.
 @MainActor
 @Observable
 final class KodoModel {
@@ -21,8 +20,6 @@ final class KodoModel {
     /// Whether the menu is showing. While it's open Kodo follows every speaker's level.
     @ObservationIgnored private var isMenuOpen = false
     private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
-
-    @ObservationIgnored private var publishedControlState: SyncControlState?
     private init(store: SettingsStore, devices: Devices, apps: [AudioApp], kodoOutputStatus: KodoOutput.Status) {
         self.store = store
         self.devices = devices
@@ -42,16 +39,14 @@ final class KodoModel {
     }
 
     /// Fixed sample data for designing the menu without touching any audio.
-    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodoSettings, isSyncOn: Bool, defaultOutputID: AudioObjectID?, kodoOutputStatus: KodoOutput.Status = .unavailable) {
-        var settings = settings
-        settings.syncEnabled = isSyncOn
+    convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodoSettings, defaultOutputID: AudioObjectID?, kodoOutputStatus: KodoOutput.Status = .unavailable) {
         let store = SettingsStore(preview: settings)
         let devices = Devices(preview: previewOutputs, defaultOutputID: defaultOutputID, store: store)
         self.init(store: store, devices: devices, apps: apps, kodoOutputStatus: kodoOutputStatus)
     }
 
     private func startUp() {
-        rooms.startUp(selectsKodoOutput: SoundMenuDriver.takeSelectsAtLaunch())
+        rooms.startUp()
         let handle: (AudioChange) -> Void = { [weak self] in self?.handle($0) }
         devices.changed = handle
         rooms.changed = handle
@@ -67,14 +62,11 @@ final class KodoModel {
         _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 self?.rooms.leaveKodoOutput()
-                // Nothing plays once Kodo quits; Sync picks up again at the next launch.
-                self?.publishControlState(isOn: false)
                 self?.store.saveNow()
             }
         }
         engines.reconcile()
         rooms.rememberBalance()
-        publishControlState()
     }
 
     func setLaunchesAtLogin(_ enabled: Bool) {
@@ -108,27 +100,15 @@ final class KodoModel {
         switch change {
         case .engines: engines.reconcile()
         case .mix: engines.applyMix()
-        case .syncState: publishControlState()
         }
-    }
-
-    /// Tells the Speaker Sync control in Control Center whether Sync is on, and for which group.
-    private func publishControlState(isOn: Bool? = nil) {
-        let state = SyncControlState(isOn: isOn ?? rooms.isSyncEnabled, groupName: rooms.group.name)
-        guard state != publishedControlState else {
-            return
-        }
-        publishedControlState = state
-        state.write()
-        ControlCenter.shared.reloadControls(ofKind: SyncControlState.kind)
     }
 
     // MARK: - Watching
 
     /// A speaker that reconnects gets a new object ID, which changes the needed setups, so
-    /// the group picks it up again with its saved volume and delay.
+    /// the speakers playing together pick it up again with its saved volume and delay.
     private func devicesChanged() {
-        let wasPlaying = rooms.isSyncPlaying ? rooms.playingSet : []
+        let wasPlaying = rooms.outputsInSync == nil ? [] : rooms.playingSet
         if devices.refreshOutputs() {
             engines.recordDepartures(from: wasPlaying)
         }

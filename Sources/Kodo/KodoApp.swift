@@ -54,13 +54,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
         SoundMenuPrompt.askIfNeeded(model.soundMenu)
     }
-
-    /// The Speaker Sync control in Control Center switches Sync with a `kodo://` link.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls {
-            if let on = SyncControlState.requestedSync(in: url) {
-                model.rooms.setSyncOn(on)
-            }
-        }
-    }
 }

@@ -72,7 +72,7 @@ struct SettingsView: View {
         } header: {
             Text("Sound Menu")
         } footer: {
-            Text("With Kodo in the Sound menu, choosing it there plays your group of speakers.")
+            Text("With Kodo in the Sound menu, choosing it there plays the speakers you last played together.")
                 .foregroundStyle(.secondary)
         }
     }
