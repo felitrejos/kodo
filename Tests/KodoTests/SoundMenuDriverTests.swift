@@ -24,7 +24,7 @@ struct SoundMenuDriverTests {
         let model = model()
         model.soundMenu.run { throw KodoOutputError.failed }
         await finish(model)
-        #expect(model.problems.current == "Couldn't set up Kodo's output.")
+        #expect(model.problems.problem(about: .general)?.message == "Couldn't set up Kodo's output.")
     }
 
     @Test func aFailedChangeIsReportedOutsideThePanel() async {

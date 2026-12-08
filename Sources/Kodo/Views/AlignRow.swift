@@ -8,6 +8,8 @@ struct AlignRow: View {
     let model: KodoModel
     @Binding var highlight: String?
 
+    @Environment(\.openURL) private var openURL
+
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "waveform.badge.mic")
@@ -28,12 +30,24 @@ struct AlignRow: View {
             } else {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Align Speakers")
-                    Text(note)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    if let problem = model.problems.problem(about: .align)?.message {
+                        Text(problem)
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text(note)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                if offersMicrophoneSettings {
+                    Button("Open Settings", action: openMicrophoneSettings)
+                        .controlSize(.small)
+                }
             }
         }
         .panelRow(Self.id, highlight: $highlight)
@@ -46,7 +60,14 @@ struct AlignRow: View {
             if model.alignment.isCalibrating {
                 Button("Cancel", action: cancel)
             }
+            if offersMicrophoneSettings {
+                Button("Open Settings", action: openMicrophoneSettings)
+            }
         }
+    }
+
+    private var offersMicrophoneSettings: Bool {
+        model.problems.problem(about: .align)?.fix == .openMicrophoneSettings
     }
 
     private var note: String {
@@ -69,5 +90,9 @@ struct AlignRow: View {
 
     private func cancel() {
         model.alignment.cancelCalibration()
+    }
+
+    private func openMicrophoneSettings() {
+        openURL(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
     }
 }

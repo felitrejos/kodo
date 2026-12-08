@@ -9,7 +9,7 @@ struct SettingsView: View {
             Toggle("Open at Login", isOn: Binding(get: { model.launchesAtLogin }, set: { model.setLaunchesAtLogin($0) }))
             hiddenSection
             soundMenuSection
-            if let problem = model.problems.current {
+            if let problem = model.problems.problem(about: .general)?.message {
                 ProblemLabel(problem: problem)
             }
         }

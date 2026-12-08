@@ -236,7 +236,7 @@ struct RoomsTests {
         model.rooms.changed = { changes.append($0) }
         model.rooms.stopSync(because: "No engine.")
         #expect(!model.rooms.isSyncEnabled)
-        #expect(model.problems.current == "No engine.")
+        #expect(model.problems.problem(about: .general)?.message == "No engine.")
         #expect(changes == [.syncState])
     }
 

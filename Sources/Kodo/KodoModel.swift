@@ -86,7 +86,7 @@ final class KodoModel {
             }
             problems.clear()
         } catch {
-            problems.show("Couldn't change Open at Login: \(error.localizedDescription)")
+            problems.show("Couldn't change Open at Login: \(error.localizedDescription)", about: .general)
         }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }

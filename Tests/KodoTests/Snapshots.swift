@@ -19,6 +19,12 @@ struct Snapshots {
             try await shot("highlight-\(suffix)", PreviewData.model(), scheme, downs: 1)
             try await shot("highlight-contrast-\(suffix)", PreviewData.model(), scheme, downs: 5) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
         }
+        let speakerProblem = PreviewData.model()
+        speakerProblem.problems.show("Couldn't play here.", about: .speaker(uid: PreviewData.airPods.uid))
+        try await shot("problem-speaker", speakerProblem, .light)
+        let microphoneProblem = PreviewData.model()
+        microphoneProblem.problems.show("Kodo needs the microphone to align your speakers.", about: .align, fix: .openMicrophoneSettings)
+        try await shot("problem-microphone", microphoneProblem, .light)
         try await shot("reduce-transparency", PreviewData.model(), .light, opaque: true) { AnyView($0.environment(\._accessibilityReduceTransparency, true)) }
         try await shot("reduce-motion", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceMotion, true)) }
     }

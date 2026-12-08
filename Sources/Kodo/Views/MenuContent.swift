@@ -24,7 +24,7 @@ struct MenuContent: View {
     private var rows: some View {
         VStack(alignment: .leading, spacing: 0) {
             heading
-            if let problem = model.problems.current {
+            if let problem = model.problems.problem(about: .general)?.message {
                 ProblemLabel(problem: problem)
                     .font(.subheadline)
                     .padding(.horizontal, Design.headingInset)

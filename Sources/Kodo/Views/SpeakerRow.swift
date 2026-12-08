@@ -19,16 +19,22 @@ struct SpeakerRow: View {
             SpeakerSymbol(symbol: output.symbolName, isActive: isActive)
             VStack(alignment: .leading, spacing: 1) {
                 Text(output.name)
-                if isCuttingOut {
+                    .truncationMode(.middle)
+                    .opacity(isActive ? 1 : 0.7)
+                if let problem {
+                    Text(problem)
+                        .font(.subheadline)
+                        .foregroundStyle(.orange)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if isCuttingOut {
                     Text("Cutting out")
                         .font(.subheadline)
                         .foregroundStyle(.orange)
                 }
             }
             .lineLimit(1)
-            .truncationMode(.middle)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(isActive ? 1 : 0.7)
             if let volume = model.rooms.volume(for: output) {
                 CapsuleSlider(
                     value: Double(volume),
@@ -43,7 +49,7 @@ struct SpeakerRow: View {
         .panelRow(Self.id(output), highlight: $highlight)
         .onTapGesture(perform: choose)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isCuttingOut ? "\(output.name), cutting out" : output.name)
+        .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(volumeDescription)
         .accessibilityHint(hint)
         .accessibilityAddTraits(isActive ? [.isButton, .isSelected] : .isButton)
@@ -71,6 +77,17 @@ struct SpeakerRow: View {
             return ""
         }
         return model.rooms.isMuted(output) ? "Muted" : Double(volume).formatted(.percent.precision(.fractionLength(0)))
+    }
+
+    private var problem: String? {
+        model.problems.problem(about: .speaker(uid: output.uid))?.message
+    }
+
+    private var accessibilityLabel: String {
+        if let problem {
+            return "\(output.name), \(problem)"
+        }
+        return isCuttingOut ? "\(output.name), cutting out" : output.name
     }
 
     private var isActive: Bool {

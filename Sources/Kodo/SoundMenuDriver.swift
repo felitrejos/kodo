@@ -76,7 +76,7 @@ final class SoundMenuDriver {
                 KodoOutput.relaunch()
             } catch is CancellationError {
             } catch {
-                problems.show(error.localizedDescription)
+                problems.show(error.localizedDescription, about: .general)
                 failed(error.localizedDescription)
             }
         }

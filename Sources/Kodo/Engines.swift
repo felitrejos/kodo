@@ -106,7 +106,7 @@ final class Engines {
                 if setup.isSync {
                     rooms.stopSync(because: error.localizedDescription)
                 } else {
-                    problems.show(error.localizedDescription)
+                    problems.show(error.localizedDescription, about: destination.problemSubject)
                 }
             }
         }
@@ -171,7 +171,7 @@ final class Engines {
                     }
                 }
             } catch {
-                problems.show(error.localizedDescription)
+                problems.show(error.localizedDescription, about: destination.problemSubject)
             }
         }
         applyAppGains()
@@ -296,6 +296,15 @@ final class Engines {
         let current = dropoutLog.cuttingOut(at: .now)
         if current != cuttingOut {
             cuttingOut = current
+        }
+    }
+}
+
+private extension Destination {
+    var problemSubject: Problems.Subject {
+        switch self {
+        case .kodo: .general
+        case .device(let uid): .speaker(uid: uid)
         }
     }
 }

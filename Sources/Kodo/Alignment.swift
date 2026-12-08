@@ -116,11 +116,11 @@ final class Alignment {
 
     private func runCalibration() async {
         guard await microphoneAllowed() else {
-            problems.show("Kodo needs the microphone to align your speakers. Allow it in System Settings → Privacy & Security → Microphone.")
+            problems.show("Kodo needs the microphone to align your speakers.", about: .align, fix: .openMicrophoneSettings)
             return
         }
         guard let microphone = AudioDevice.calibrationMicrophone() else {
-            problems.show("There is no microphone to align with.")
+            problems.show("There is no microphone to align with.", about: .align)
             return
         }
         guard let engine = engines.syncEngine else {
@@ -140,14 +140,14 @@ final class Alignment {
             }
             rooms.recordCalibration(outcome, leadUID: engine.clockDevice.uid)
             if let problem = calibrationProblem(outcome, outputs: engine.outputs) {
-                problems.show(problem)
+                problems.show(problem, about: .align)
             } else {
                 problems.clear()
             }
         } catch is CancellationError {
             // Stopped or rebuilt on purpose; nothing to report.
         } catch {
-            problems.show(error.localizedDescription)
+            problems.show(error.localizedDescription, about: .align)
         }
     }
 

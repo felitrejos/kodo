@@ -213,7 +213,7 @@ final class Rooms {
         store.settings.syncEnabled = false
         leaveKodoOutput()
         changed(.syncState)
-        problems.show(message)
+        problems.show(message, about: .general)
     }
 
     /// With Sync on, adds or removes the speaker from the group. With it off, plays through it.
@@ -230,7 +230,7 @@ final class Rooms {
         do {
             try devices.choose(output)
         } catch {
-            problems.show("Couldn't switch to \(output.name).")
+            problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
         }
     }
 
@@ -330,11 +330,13 @@ final class Rooms {
         }
     }
 
+    /// Switches the Mac on Kodo's own account, to Kodo's output or a speaker that may be
+    /// hidden, so a failure has no row of its own.
     private func makeDefault(_ output: AudioDevice) {
         do {
             try devices.makeDefault(output)
         } catch {
-            problems.show("Couldn't switch to \(output.name).")
+            problems.show("Couldn't switch to \(output.name).", about: .general)
         }
     }
 }
