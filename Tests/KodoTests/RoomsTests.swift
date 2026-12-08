@@ -70,9 +70,10 @@ struct RoomsTests {
         var settings = PreviewData.settings
         settings.ticks = ["airpods"]
         let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, defaultOutputID: nil)
-        try macOSMoves(model, OutputMove(to: speakers, departed: true))
+        try macOSMoves(model, OutputMove(to: klipsch, departed: true))
         #expect(model.rooms.isTicked(airPods))
-        #expect(!model.rooms.isTicked(speakers))
+        #expect(!model.rooms.isTicked(klipsch))
+        #expect(model.devices.defaultOutputID == klipsch.id, "With every tick away, the Mac stays where macOS went")
     }
 
     @Test func whenTheLeadLeavesWithoutTheDriverTheMacPlaysThroughTheNextLead() throws {
@@ -119,6 +120,84 @@ struct RoomsTests {
         model.rooms.startUp()
         #expect(model.rooms.activeOutputs == [speakers, klipsch])
         #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
+    }
+
+    // MARK: - Speakers that are away
+
+    @Test func aTickedSpeakerThatIsAwayIsListedAsNotConnected() {
+        let store = SettingsStore(preview: PreviewData.settings)
+        let before = KodoModel(previewOutputs: [speakers, klipsch, airPods, PreviewData.display], apps: [], store: store, defaultOutputID: klipsch.id)
+        before.rooms.toggle(airPods)
+        store.settings.ticks.insert(PreviewData.display.uid)
+        store.settings.speakerNames[PreviewData.display.uid] = PreviewData.display.name
+        let after = KodoModel(previewOutputs: [speakers, klipsch], apps: [], store: store, defaultOutputID: klipsch.id)
+        #expect(after.rooms.awaySpeakers == [AwaySpeaker(uid: "airpods", name: "AirPods Pro")])
+        #expect(after.rooms.activeOutputs == [speakers, klipsch])
+    }
+
+    @Test func anAwaySpeakersTickCanComeOff() {
+        let store = SettingsStore(preview: PreviewData.settings)
+        KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: [], store: store, defaultOutputID: klipsch.id).rooms.toggle(airPods)
+        let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], store: store, defaultOutputID: klipsch.id)
+        let airPodsAway = AwaySpeaker(uid: "airpods", name: "AirPods Pro")
+        model.rooms.untick(airPodsAway)
+        #expect(model.rooms.awaySpeakers.isEmpty)
+        #expect(model.rooms.activeOutputs == [speakers, klipsch])
+
+        var alone = PreviewData.settings
+        alone.ticks = ["airpods"]
+        alone.speakerNames = ["airpods": "AirPods Pro"]
+        let last = KodoModel(previewOutputs: [speakers], apps: [], settings: alone, defaultOutputID: speakers.id)
+        last.rooms.untick(airPodsAway)
+        #expect(last.rooms.awaySpeakers == [airPodsAway])
+    }
+
+    @Test func pickingKodoWhileEveryTickIsAwayLeavesItForTheMacsSpeakers() throws {
+        for ticks: Set<String> in [["airpods"], ["klipsch", "airpodsmax"]] {
+            var settings = PreviewData.settings
+            settings.ticks = ticks
+            settings.lastTogether = ["klipsch", "airpodsmax"]
+            let model = KodoModel(previewOutputs: [speakers, airPods], apps: [], settings: settings, defaultOutputID: nil, kodoOutputStatus: .installed)
+            try macOSMoves(model, OutputMove(to: PreviewData.kodoOutput))
+            #expect(model.rooms.activeOutputs.isEmpty)
+            #expect(model.devices.defaultOutputID == speakers.id)
+        }
+    }
+
+    @Test func launchLeavesTheMacWhereMacOSWentWhileEveryTickIsAway() {
+        var settings = PreviewData.settings
+        settings.ticks = ["klipsch", "airpodsmax"]
+        let model = KodoModel(previewOutputs: [speakers, airPods], apps: [], settings: settings, defaultOutputID: airPods.id)
+        model.rooms.startUp()
+        #expect(model.rooms.isTicked(klipsch))
+        #expect(model.devices.defaultOutputID == airPods.id)
+    }
+
+    @Test func theOutputYouHearWhileEveryTickIsAwayHasASlider() {
+        var settings = PreviewData.settings
+        settings.ticks = ["airpods"]
+        let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, defaultOutputID: klipsch.id)
+        #expect(model.rooms.volume(for: klipsch) != nil)
+        #expect(model.rooms.volume(for: speakers) == nil)
+    }
+
+    @Test func aTickedSpeakerThatComesBackPlaysAgain() {
+        var settings = PreviewData.settings
+        settings.ticks = ["klipsch"]
+        let model = KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: [], settings: settings, defaultOutputID: speakers.id)
+        model.rooms.followOutputs(arrivals: [airPods])
+        #expect(model.devices.defaultOutputID == speakers.id)
+        model.rooms.followOutputs(arrivals: [klipsch])
+        #expect(model.devices.defaultOutputID == klipsch.id)
+    }
+
+    @Test func clickingAPresentSpeakerWhileEveryTickIsAwayPlaysOnlyThere() {
+        var settings = PreviewData.settings
+        settings.ticks = ["klipsch", "airpodsmax"]
+        let model = KodoModel(previewOutputs: [speakers, airPods], apps: [], settings: settings, defaultOutputID: speakers.id)
+        model.rooms.toggle(airPods)
+        #expect(model.rooms.activeOutputs == [airPods])
+        #expect(!model.rooms.playsTogether)
     }
 
     @Test func theLeadIsTheWirelessSpeakerElseTheBuiltInOne() {

@@ -101,7 +101,7 @@ struct SpeakerRow: View {
         guard isActive else {
             return "Plays through it too"
         }
-        return model.rooms.playsTogether ? "Stops playing through it" : ""
+        return model.rooms.canUntick(output.uid) ? "Stops playing through it" : ""
     }
 
     /// Only while it plays together with others, where the dropouts were heard.

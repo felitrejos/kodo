@@ -168,7 +168,7 @@ Each step is a commit or a small series, merged only on your yes.
 7. **Cuts and merges** from the table above.
 8. **Dropped.** The microphone section, device priority and scenes, with their Control Center controls, were built, then removed at your request.
 9. **Identity**, done: glyph, app icon, README, screenshots.
-10. **Tick the speakers you want.** Replaces the Speaker Sync switch and named groups, as you asked: one ticked speaker plays like any Mac output, two or more play in sync. Problems show in their own row. Alignment belongs to the exact set of speakers playing, and old groups carry theirs over. The Control Center control goes. Kodo follows the Sound menu: picking a speaker there ticks just that one, while macOS moving on from a speaker that left, or to a ticked one coming back, leaves the ticks alone. A speaker picked while Kodo was closed plays alone at the next launch.
+10. **Tick the speakers you want.** Replaces the Speaker Sync switch and named groups, as you asked: one ticked speaker plays like any Mac output, two or more play in sync. Problems show in their own row. Alignment belongs to the exact set of speakers playing, and old groups carry theirs over. The Control Center control goes. Kodo follows the Sound menu: picking a speaker there ticks just that one, while macOS moving on from a speaker that left, or to a ticked one coming back, leaves the ticks alone. A speaker picked while Kodo was closed plays alone at the next launch. A ticked speaker that's away stays listed as Not connected, and while every ticked speaker is away the Mac plays where macOS sends it, never to a silent Kodo output.
 
 **Verification for every step:**
 - `xcodebuild test`.

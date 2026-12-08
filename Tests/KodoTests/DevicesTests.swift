@@ -6,7 +6,7 @@ struct DevicesTests {
     private let speakers = PreviewData.speakers
     private let klipsch = PreviewData.klipsch
 
-    @Test func aHiddenSpeakerLeavesTheListAndTheGroupAndRebuildsTheEngines() {
+    @Test func aHiddenSpeakerLeavesTheListAndStopsPlayingAndRebuildsTheEngines() {
         let model = PreviewData.model()
         var changes: [AudioChange] = []
         model.devices.changed = { changes.append($0) }
@@ -17,7 +17,7 @@ struct DevicesTests {
         #expect(model.devices.hiddenOutputs == [klipsch, PreviewData.display])
     }
 
-    @Test func showingAHiddenSpeakerPutsItBackInItsGroup() {
+    @Test func showingAHiddenSpeakerPlaysItAgainWhereItWasTicked() {
         let model = PreviewData.model()
         model.devices.hide(klipsch)
         var changes: [AudioChange] = []

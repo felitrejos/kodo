@@ -18,6 +18,10 @@ struct Snapshots {
             try await shot("increase-contrast-\(suffix)", PreviewData.model(), scheme) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
             try await shot("highlight-\(suffix)", PreviewData.model(), scheme, downs: 1)
             try await shot("highlight-contrast-\(suffix)", PreviewData.model(), scheme, downs: 5) { AnyView($0.environment(\._colorSchemeContrast, .increased)) }
+            var away = PreviewData.settings
+            away.ticks = ["klipsch", "airpods"]
+            away.speakerNames = ["airpods": PreviewData.airPods.name]
+            try await shot("away-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: away, defaultOutputID: PreviewData.klipsch.id), scheme)
         }
         let speakerProblem = PreviewData.model()
         speakerProblem.problems.show("Couldn't play here.", about: .speaker(uid: PreviewData.airPods.uid))

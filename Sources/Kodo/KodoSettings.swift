@@ -9,6 +9,9 @@ struct KodoSettings: Codable, Equatable {
     var ticks: Set<String> = []
     /// The last speakers you played together, which picking Kodo in the Sound menu brings back.
     var lastTogether: Set<String> = []
+    /// The names of the speakers in `ticks` and `lastTogether`, for listing those that aren't
+    /// connected.
+    var speakerNames: [String: String] = [:]
     /// Alignment results, one for each set of speakers you aligned.
     var alignments: [SpeakerSet] = []
     /// Speakers you hid from the menu.
@@ -34,7 +37,7 @@ struct KodoSettings: Codable, Equatable {
     init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case ticks, lastTogether, alignments, hiddenOutputs
+        case ticks, lastTogether, speakerNames, alignments, hiddenOutputs
         case appVolumes, mutedApps, appRoutes, hiddenApps, kodoVolumes, kodoMutes, skippedDriverVersion
     }
 
@@ -56,6 +59,7 @@ struct KodoSettings: Codable, Equatable {
         if let ticks = try container.decodeIfPresent(Set<String>.self, forKey: .ticks) {
             self.ticks = ticks
             lastTogether = try container.decodeIfPresent(Set<String>.self, forKey: .lastTogether) ?? []
+            speakerNames = try container.decodeIfPresent([String: String].self, forKey: .speakerNames) ?? [:]
         } else {
             try carryOverSync(from: legacy)
         }
@@ -97,6 +101,7 @@ struct KodoSettings: Codable, Equatable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(ticks, forKey: .ticks)
         try container.encode(lastTogether, forKey: .lastTogether)
+        try container.encode(speakerNames, forKey: .speakerNames)
         try container.encode(alignments, forKey: .alignments)
         try container.encode(hiddenOutputs, forKey: .hiddenOutputs)
         try container.encode(appVolumes, forKey: .appVolumes)

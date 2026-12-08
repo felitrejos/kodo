@@ -49,6 +49,9 @@ struct MenuContent: View {
         ForEach(model.devices.listedOutputs) { output in
             SpeakerRow(model: model, output: output, highlight: $highlight)
         }
+        ForEach(model.rooms.awaySpeakers) { speaker in
+            AwaySpeakerRow(model: model, speaker: speaker, highlight: $highlight)
+        }
         if model.alignment.canCalibrate || model.alignment.isCalibrating {
             AlignRow(model: model, highlight: $highlight)
         }
@@ -77,6 +80,13 @@ struct MenuContent: View {
                 }
             } adjust: { step in
                 model.rooms.changeVolume(of: output, by: Float(step))
+            }
+        }
+        choices += model.rooms.awaySpeakers.map { speaker in
+            KeyChoice(id: AwaySpeakerRow.id(speaker)) {
+                withAnimation(Design.animation(reducingMotion: reduceMotion)) {
+                    model.rooms.untick(speaker)
+                }
             }
         }
         if model.alignment.canCalibrate || model.alignment.isCalibrating {

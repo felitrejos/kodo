@@ -138,46 +138,49 @@ final class Devices {
         changed(.engines)
     }
 
-    /// Reads the outputs, Kodo's own output and the Mac's output again. Returns whether the
-    /// outputs changed, and how the Mac's output moved if Kodo didn't move it.
-    func refresh() -> (outputsChanged: Bool, move: OutputMove?) {
-        let outputsChanged = refreshOutputs()
+    /// Reads the outputs, Kodo's own output and the Mac's output again. Returns the outputs
+    /// that connected if the outputs changed at all, and how the Mac's output moved if Kodo
+    /// didn't move it.
+    func refresh() -> (arrivals: [AudioDevice]?, move: OutputMove?) {
+        let arrivals = refreshOutputs()
         guard let id = AudioDevice.defaultOutputID, id != defaultOutputID else {
-            return (outputsChanged, nil)
+            return (arrivals, nil)
         }
         let oldID = defaultOutputID
         defaultOutputID = id
         listenToLevels()
         guard let current = defaultOutput else {
-            return (outputsChanged, nil)
+            return (arrivals, nil)
         }
-        return (outputsChanged, OutputMove(from: oldID, to: current, connected: Set(everyOutput.map(\.id)), connectedAt: connectedAt[id]))
+        return (arrivals, OutputMove(from: oldID, to: current, connected: Set(everyOutput.map(\.id)), connectedAt: connectedAt[id]))
     }
 
     /// Reads the outputs that are there to play to, leaving out any that Core Audio still lists
     /// after they stopped being alive.
-    private func refreshOutputs() -> Bool {
+    private func refreshOutputs() -> [AudioDevice]? {
         let current = AudioDevice.all().filter { $0.isOutput && $0.isAlive }
         let kodo = KodoOutput.device()
         let kodoOutputChanged = kodo != kodoOutput
-        let outputsChanged = current != outputs
+        var arrivals: [AudioDevice]?
         if kodoOutputChanged {
             kodoOutput = kodo
         }
-        if outputsChanged {
+        if current != outputs {
             let now = ContinuousClock.now
             let ids = Set(current.map(\.id))
             connectedAt = connectedAt.filter { ids.contains($0.key) }
-            for output in current where !outputs.contains(where: { $0.id == output.id }) {
+            let connected = current.filter { output in !outputs.contains { $0.id == output.id } }
+            for output in connected {
                 connectedAt[output.id] = now
             }
+            arrivals = connected
             outputs = current
             reportedLatencies = [:]
         }
-        if kodoOutputChanged || outputsChanged {
+        if kodoOutputChanged || arrivals != nil {
             listenToLevels()
         }
-        return outputsChanged
+        return arrivals
     }
 
     /// The latency an output reports for itself, read once per connection.
