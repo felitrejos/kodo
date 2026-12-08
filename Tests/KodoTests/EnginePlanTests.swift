@@ -22,7 +22,7 @@ struct EnginePlanTests {
         #expect(plan == [.kodo: EngineSetup(outputs: [speakers.id, klipsch.id], capturesEverything: true, isSync: true, clockUID: klipsch.uid, bufferFrames: EnginePlan.wirelessBufferFrames)])
     }
 
-    @Test func aWiredGroupOrALoneSpeakerKeepsTheUsualBuffer() {
+    @Test func wiredSpeakersOrALoneSpeakerKeepTheUsualBuffer() {
         #expect(setups(sync: [speakers, display], lead: speakers)[.kodo]?.bufferFrames == nil)
         #expect(setups(sync: [klipsch], lead: klipsch)[.kodo]?.bufferFrames == nil)
     }

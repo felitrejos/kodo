@@ -38,7 +38,7 @@ struct AwaySpeakerRow: View {
 
     private func untick() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.rooms.untick(speaker)
+            model.rooms.untick(speaker.uid)
         }
     }
 }

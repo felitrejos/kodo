@@ -60,6 +60,7 @@ final class KodoModel {
         mixer.changed = handle
         engines.kodoEngineStopping = { [weak alignment] in alignment?.cancelCalibration() }
         engines.reconciled = { [weak alignment] in alignment?.followSyncEngine() }
+        engines.couldNotPlayTogether = { [weak rooms] in rooms?.holdToLead(because: $0) }
         devices.listen(
             devicesChanged: { [weak self] in self?.devicesChanged() },
             outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() })

@@ -147,7 +147,7 @@ struct SpeakerRow: View {
 
     private func hide() {
         withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-            model.devices.hide(output)
+            model.rooms.hide(output)
         }
     }
 }

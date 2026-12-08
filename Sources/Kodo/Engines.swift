@@ -14,6 +14,9 @@ final class Engines {
     @ObservationIgnored var kodoEngineStopping: () -> Void = {}
     /// Called after every reconcile, which may have started or stopped Kodo's engine.
     @ObservationIgnored var reconciled: () -> Void = {}
+    /// Called with the reason when the speakers playing together couldn't start, before the
+    /// engines are matched to what's needed once more.
+    @ObservationIgnored var couldNotPlayTogether: (String) -> Void = { _ in }
 
     /// One running engine with the taps that feed it.
     private struct Slot {
@@ -49,9 +52,9 @@ final class Engines {
     /// Recent dropouts per speaker UID: a gap in the engine's timeline, a speaker restarting
     /// its stream mid-song, or a speaker dropping out of those playing together.
     @ObservationIgnored private var dropoutLog = DropoutLog<String>()
-    /// The Sync engine's glitch count when last looked at, to notice new ones.
+    /// The sync engine's glitch count when last looked at, to notice new ones.
     @ObservationIgnored private var seenGlitches: (engine: ObjectIdentifier, count: Int)?
-    /// Looks at the Sync engine's glitch count every few seconds while it runs.
+    /// Looks at the sync engine's glitch count every few seconds while it runs.
     @ObservationIgnored private var dropoutCheckTask: Task<Void, Never>?
     private static let dropoutCheckInterval: Duration = .seconds(5)
     private let devices: Devices
@@ -77,10 +80,9 @@ final class Engines {
     }
 
     /// Starts, stops, or rebuilds each engine to match what's needed, then routes the apps.
-    /// Speakers that can't start playing together leave their lead playing alone.
     func reconcile() {
         if let failure = startEngines() {
-            rooms.holdToLead(because: failure)
+            couldNotPlayTogether(failure)
             startEngines()
         }
         routeApps()
@@ -137,8 +139,9 @@ final class Engines {
         slots[destination] = nil
     }
 
-    /// Applies every engine's delays and volumes. Only Sync lines speakers up; the sync check
-    /// moves one a little later while it listens, to tell its arrival apart from the others.
+    /// Applies every engine's delays and volumes. Only the sync engine lines speakers up; the
+    /// sync check moves one a little later while it listens, to tell its arrival apart from
+    /// the others.
     func applyMix(moving movedOutput: AudioDevice? = nil) {
         for slot in slots.values {
             var delays: [String: Double] = [:]

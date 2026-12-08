@@ -44,6 +44,53 @@ struct RoomsTests {
         #expect(model.devices.defaultOutputID == airPods.id)
     }
 
+    @Test func aHiddenSpeakersTickWaitsUntilYouShowIt() {
+        let model = PreviewData.model(kodoOutputStatus: .installed)
+        var changes: [AudioChange] = []
+        model.rooms.changed = { changes.append($0) }
+        model.rooms.hide(klipsch)
+        #expect(!model.rooms.playsTogether)
+        #expect(model.devices.defaultOutputID == speakers.id)
+        model.rooms.show(klipsch)
+        #expect(model.rooms.playsTogether)
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
+        #expect(changes == [.engines, .engines])
+    }
+
+    @Test func theLastSetPlayedTogetherLeavesOutAHiddenSpeaker() throws {
+        let model = PreviewData.model(ticks: ["speakers"], kodoOutputStatus: .installed)
+        model.rooms.toggle(klipsch)
+        model.rooms.toggle(airPods)
+        model.rooms.hide(klipsch)
+        model.rooms.toggle(airPods)
+        try macOSMoves(model, OutputMove(to: PreviewData.kodoOutput))
+        #expect(model.rooms.activeOutputs == [speakers, airPods])
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
+    }
+
+    @Test func hidingTheOnlyTickedSpeakerPlaysTheMacsOwn() {
+        let model = PreviewData.model(ticks: ["klipsch"])
+        model.rooms.hide(klipsch)
+        #expect(model.devices.defaultOutputID == speakers.id)
+        #expect(model.rooms.volume(for: speakers) != nil)
+    }
+
+    @Test func aTickKodoNeverSawWaitsUntilItConnects() {
+        var settings = PreviewData.settings
+        settings.ticks = ["speakers", "airpods"]
+        settings.speakerNames = [:]
+        let store = SettingsStore(preview: settings)
+        let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], store: store, defaultOutputID: nil, kodoOutputStatus: .installed)
+        model.rooms.startUp()
+        #expect(!model.rooms.playsTogether)
+        #expect(model.devices.defaultOutputID == speakers.id)
+
+        let connected = KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: [], store: store, defaultOutputID: speakers.id, kodoOutputStatus: .installed)
+        connected.rooms.followOutputs(arrivals: [airPods])
+        #expect(connected.rooms.playsTogether)
+        #expect(connected.devices.defaultOutputID == PreviewData.kodoOutput.id)
+    }
+
     // MARK: - Following macOS
 
     /// macOS moving the Mac's output by itself, or for a pick in the Sound menu.
@@ -140,7 +187,7 @@ struct RoomsTests {
         KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: [], store: store, defaultOutputID: klipsch.id).rooms.toggle(airPods)
         let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], store: store, defaultOutputID: klipsch.id)
         let airPodsAway = AwaySpeaker(uid: "airpods", name: "AirPods Pro")
-        model.rooms.untick(airPodsAway)
+        model.rooms.untick(airPodsAway.uid)
         #expect(model.rooms.awaySpeakers.isEmpty)
         #expect(model.rooms.activeOutputs == [speakers, klipsch])
 
@@ -148,7 +195,7 @@ struct RoomsTests {
         alone.ticks = ["airpods"]
         alone.speakerNames = ["airpods": "AirPods Pro"]
         let last = KodoModel(previewOutputs: [speakers], apps: [], settings: alone, defaultOutputID: speakers.id)
-        last.rooms.untick(airPodsAway)
+        last.rooms.untick(airPodsAway.uid)
         #expect(last.rooms.awaySpeakers == [airPodsAway])
     }
 
@@ -207,7 +254,7 @@ struct RoomsTests {
         #expect(model.rooms.leadSpeaker == speakers)
     }
 
-    @Test func measurementsTakenWithTodaysLeadLineTheGroupUp() throws {
+    @Test func measurementsTakenWithTodaysLeadLineTheSpeakersUp() throws {
         var settings = PreviewData.settings
         settings.alignments[0].measuredLeadUID = "klipsch"
         let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, defaultOutputID: klipsch.id)
@@ -256,7 +303,7 @@ struct RoomsTests {
     @Test func aSpeakerWithoutItsOwnVolumeIsSetInKodosMix() {
         let model = PreviewData.model()
         let display = PreviewData.display
-        model.devices.show(display)
+        model.rooms.show(display)
         model.rooms.toggle(display)
         #expect(model.rooms.volume(for: display) == 1)
         #expect(model.devices.kodoGains.isEmpty)
@@ -300,7 +347,7 @@ struct RoomsTests {
     @Test func theVolumeKeysMoveASpeakerWithoutItsOwnVolumeWithTheRest() throws {
         let model = PreviewData.model()
         let display = PreviewData.display
-        model.devices.show(display)
+        model.rooms.show(display)
         model.rooms.toggle(display)
         model.rooms.setVolume(0.5, for: display)
         model.devices.writeVolume(0.3, to: klipsch)
@@ -363,13 +410,26 @@ struct RoomsTests {
         #expect(model.rooms.holdReason(for: klipsch) == "No engine.")
         #expect(model.rooms.holdReason(for: speakers) == nil)
 
-        model.devices.hide(airPods)
+        model.rooms.hide(airPods)
         #expect(model.rooms.outputsInSync == [speakers, klipsch], "Other speakers try again")
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
         #expect(model.rooms.holdReason(for: klipsch) == nil)
-        model.devices.show(airPods)
+        model.rooms.show(airPods)
+        #expect(model.rooms.outputsInSync == [speakers, klipsch, airPods], "The hold doesn't come back with the speaker")
+
+        model.rooms.holdToLead(because: "No engine.")
         model.rooms.toggle(airPods)
         model.rooms.toggle(airPods)
         #expect(model.rooms.outputsInSync == [speakers, klipsch, airPods], "Ticking tries again")
+    }
+
+    @Test func speakersHeldToTheirLeadPlayTogetherAgainWhenOneLeaves() {
+        let model = PreviewData.model(ticks: ["speakers", "klipsch", "airpods"], kodoOutputStatus: .installed)
+        model.rooms.holdToLead(because: "No engine.")
+        model.devices.hide(airPods)
+        model.rooms.followOutputs(arrivals: [])
+        #expect(model.rooms.outputsInSync == [speakers, klipsch])
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
     }
 
     @Test func anAlignmentReplacesMeasurementsFromAnotherLead() {
@@ -395,7 +455,7 @@ struct RoomsTests {
         #expect(model.rooms.alignment?.measurements == ["klipsch": klipschNow])
     }
 
-    /// The preview group, measured with `lead`.
+    /// The sample speakers playing together, measured with `lead`.
     private func model(measuredWith lead: String) -> KodoModel {
         var settings = PreviewData.settings
         settings.alignments[0].measuredLeadUID = lead

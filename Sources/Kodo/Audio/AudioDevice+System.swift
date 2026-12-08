@@ -11,6 +11,15 @@ extension AudioDevice {
 
     /// Whether the device is still there to play to.
     var isAlive: Bool {
+        Self.isAlive(id)
+    }
+
+    /// The devices Core Audio has that are still alive, of any kind.
+    static func aliveIDs() -> Set<AudioObjectID> {
+        Set(allIDs().filter(isAlive))
+    }
+
+    private static func isAlive(_ id: AudioObjectID) -> Bool {
         ((try? id.read(kAudioDevicePropertyDeviceIsAlive, default: UInt32(1))) ?? 1) != 0
     }
 

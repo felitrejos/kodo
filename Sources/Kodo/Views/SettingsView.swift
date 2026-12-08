@@ -25,7 +25,7 @@ struct SettingsView: View {
             Section {
                 ForEach(outputs) { output in
                     LabeledContent(output.name) {
-                        Button("Show") { model.devices.show(output) }
+                        Button("Show") { model.rooms.show(output) }
                     }
                 }
                 ForEach(apps, id: \.id) { app in

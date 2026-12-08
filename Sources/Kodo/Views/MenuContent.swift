@@ -85,7 +85,7 @@ struct MenuContent: View {
         choices += model.rooms.awaySpeakers.map { speaker in
             KeyChoice(id: AwaySpeakerRow.id(speaker)) {
                 withAnimation(Design.animation(reducingMotion: reduceMotion)) {
-                    model.rooms.untick(speaker)
+                    model.rooms.untick(speaker.uid)
                 }
             }
         }

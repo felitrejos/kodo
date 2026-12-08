@@ -86,8 +86,12 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     }
 
     static func all() -> [AudioDevice] {
-        let ids = (try? AudioObjectID.system.readArray(kAudioHardwarePropertyDevices, of: AudioObjectID.self)) ?? []
-        return ids.compactMap(AudioDevice.init(id:))
+        allIDs().compactMap(AudioDevice.init(id:))
+    }
+
+    /// Every device Core Audio has, the aggregate and virtual ones Kodo doesn't list included.
+    static func allIDs() -> [AudioObjectID] {
+        (try? AudioObjectID.system.readArray(kAudioHardwarePropertyDevices, of: AudioObjectID.self)) ?? []
     }
 
     var nominalSampleRate: Double {

@@ -46,8 +46,7 @@ final class Devices {
     private let store: SettingsStore
     /// Fixed sample outputs, whose IDs mean nothing to Core Audio.
     private let isPreview: Bool
-    /// Told when hiding or showing a speaker, or Kodo's volume for one, changes what the
-    /// engines play.
+    /// Told when Kodo's volume for a speaker changes what the engines play.
     @ObservationIgnored var changed: (AudioChange) -> Void = { _ in }
     @ObservationIgnored private var reportedLatencies: [AudioObjectID: Double] = [:]
     /// When each output Kodo saw connect while running did so.
@@ -72,7 +71,7 @@ final class Devices {
     init(store: SettingsStore) {
         self.store = store
         isPreview = false
-        outputs = AudioDevice.all().filter(\.isOutput)
+        outputs = Self.readOutputs()
         kodoOutput = KodoOutput.device()
         defaultOutputID = AudioDevice.defaultOutputID
         levelListeners.changed = { [weak self] in self?.levelChanged(on: $0) }
@@ -129,13 +128,11 @@ final class Devices {
         settings.kodoVolumes[output.uid] = nil
         settings.kodoMutes.remove(output.uid)
         store.settings = settings
-        changed(.engines)
     }
 
     /// Lists a hidden speaker again, back in its app routes.
     func show(_ output: AudioDevice) {
         store.settings.hiddenOutputs.remove(output.uid)
-        changed(.engines)
     }
 
     /// Reads the outputs, Kodo's own output and the Mac's output again. Returns the outputs
@@ -152,13 +149,17 @@ final class Devices {
         guard let current = defaultOutput else {
             return (arrivals, nil)
         }
-        return (arrivals, OutputMove(from: oldID, to: current, connected: Set(everyOutput.map(\.id)), connectedAt: connectedAt[id]))
+        return (arrivals, OutputMove(from: oldID, to: current, connected: AudioDevice.aliveIDs(), connectedAt: connectedAt[id]))
     }
 
-    /// Reads the outputs that are there to play to, leaving out any that Core Audio still lists
-    /// after they stopped being alive.
+    /// The outputs that are there to play to, leaving out any that Core Audio still lists after
+    /// they stopped being alive.
+    private static func readOutputs() -> [AudioDevice] {
+        AudioDevice.all().filter { $0.isOutput && $0.isAlive }
+    }
+
     private func refreshOutputs() -> [AudioDevice]? {
-        let current = AudioDevice.all().filter { $0.isOutput && $0.isAlive }
+        let current = Self.readOutputs()
         let kodo = KodoOutput.device()
         let kodoOutputChanged = kodo != kodoOutput
         var arrivals: [AudioDevice]?

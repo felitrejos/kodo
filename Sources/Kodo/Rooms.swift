@@ -2,7 +2,6 @@ import CoreAudio
 import KodoCore
 import Observation
 
-/// A speaker you ticked that isn't connected, by the name Kodo last saw it under.
 /// Speakers that couldn't start playing together, by the IDs they had, which a speaker that
 /// reconnects doesn't keep.
 private struct Hold {
@@ -10,6 +9,7 @@ private struct Hold {
     let reason: String
 }
 
+/// A speaker you ticked that isn't connected, by the name Kodo last saw it under.
 struct AwaySpeaker: Identifiable, Equatable {
     let uid: String
     let name: String
@@ -80,9 +80,16 @@ final class Rooms {
 
     // MARK: - State for the menu
 
-    /// Two or more speakers ticked, which play together in sync unless they couldn't start.
+    /// Two or more ticks that count, which play together in sync unless they couldn't start.
     var playsTogether: Bool {
-        store.settings.ticks.count > 1 && !isHeld
+        countedTicks.count > 1 && !isHeld
+    }
+
+    /// The ticks that count now: on speakers that are here, or away under a name the menu can
+    /// list. A hidden speaker's tick waits until you show it again, and one Kodo never saw
+    /// waits until it connects.
+    private var countedTicks: Set<String> {
+        Set(activeOutputs.map(\.uid)).union(awaySpeakers.map(\.uid))
     }
 
     private var isHeld: Bool {
@@ -188,7 +195,7 @@ final class Rooms {
     /// The slider value for a speaker row: the speaker's own volume, like Control Center,
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
     /// volume of its own uses Kodo's. Nil when the row has no slider.
-    /// The output the Mac plays to while every ticked speaker is away has one too, since
+    /// The output the Mac plays to while no ticked speaker is listed has one too, since
     /// that's what you hear.
     func volume(for output: AudioDevice) -> Float? {
         let isHeard = isTicked(output) || activeOutputs.isEmpty && output.id == devices.defaultOutputID
@@ -201,13 +208,11 @@ final class Rooms {
 
     // MARK: - Speakers
 
-    /// Ticks a speaker or takes its tick off, as ``canUntick(_:)`` allows. While every
-    /// ticked speaker is away, the speaker you click plays alone.
+    /// Ticks a speaker or takes its tick off, as ``canUntick(_:)`` allows. While no ticked
+    /// speaker is listed, the speaker you click plays alone.
     func toggle(_ output: AudioDevice) {
         if isTicked(output) {
-            if canUntick(output.uid) {
-                setTicks(store.settings.ticks.subtracting([output.uid]))
-            }
+            untick(output.uid)
         } else if activeOutputs.isEmpty {
             playOnly(output)
         } else {
@@ -215,18 +220,18 @@ final class Rooms {
         }
     }
 
-    /// Takes the tick off a speaker that's away, as ``canUntick(_:)`` allows.
-    func untick(_ speaker: AwaySpeaker) {
-        if canUntick(speaker.uid) {
-            setTicks(store.settings.ticks.subtracting([speaker.uid]))
+    /// Takes the tick off the speaker with `uid`, as ``canUntick(_:)`` allows.
+    func untick(_ uid: String) {
+        if canUntick(uid) {
+            setTicks(store.settings.ticks.subtracting([uid]))
         }
     }
 
-    /// Whether the tick on the speaker with `uid` can come off: another tick has to stay, on a
-    /// speaker that's here unless none is, so something always plays.
+    /// Whether the tick on the speaker with `uid` can come off: another tick that counts has to
+    /// stay, on a speaker that's here unless none is, so something always plays.
     func canUntick(_ uid: String) -> Bool {
-        let rest = store.settings.ticks.subtracting([uid])
-        return !rest.isEmpty && (activeOutputs.isEmpty || devices.listedOutputs.contains { rest.contains($0.uid) })
+        let rest = countedTicks.subtracting([uid])
+        return !rest.isEmpty && (activeOutputs.isEmpty || activeOutputs.contains { rest.contains($0.uid) })
     }
 
     /// Plays through this speaker alone.
@@ -242,26 +247,61 @@ final class Rooms {
         rememberBalance()
     }
 
+    /// Takes a speaker out of the menu and app routes, keeping its tick for when you show it
+    /// again. If the Mac played to it with no other ticked speaker listed, the Mac's own
+    /// speakers take over.
+    func hide(_ output: AudioDevice) {
+        devices.hide(output)
+        if output.id == devices.defaultOutputID, activeOutputs.isEmpty, let fallbackOutput {
+            makeDefault(fallbackOutput)
+        }
+        followTicks()
+    }
+
+    /// Lists a hidden speaker again, playing again if it's ticked.
+    func show(_ output: AudioDevice) {
+        devices.show(output)
+        followTicks()
+    }
+
     private func setTicks(_ ticks: Set<String>) {
         if hold != nil {
             hold = nil
         }
         problems.clear()
         store.settings.ticks = ticks
-        if ticks.count > 1 {
+        rememberNames()
+        if countedTicks.count > 1 {
             store.settings.lastTogether = ticks
         }
-        rememberNames()
+        followTicks()
+    }
+
+    private func followTicks() {
+        endLapsedHold()
         playWhereTicked()
         changed(.engines)
         rememberBalance()
     }
 
+    /// Ends the hold once the speakers it held change, so those playing now try together
+    /// again. Returns whether it ended.
+    @discardableResult
+    private func endLapsedHold() -> Bool {
+        guard hold != nil, !isHeld else {
+            return false
+        }
+        hold = nil
+        return true
+    }
+
     /// Outputs came or went, `arrivals` among them. A ticked speaker that connected plays
-    /// again, and the Mac leaves Kodo's output once no ticked speaker is left to play.
+    /// again, speakers that couldn't start together try again once they change, and the Mac
+    /// leaves Kodo's output once no ticked speaker is left to play.
     func followOutputs(arrivals: [AudioDevice]) {
         rememberNames()
-        if arrivals.contains(where: isTicked) || playsToKodoOutput {
+        let holdEnded = endLapsedHold()
+        if holdEnded || arrivals.contains(where: isTicked) || playsToKodoOutput {
             playWhereTicked()
         }
     }
@@ -287,8 +327,8 @@ final class Rooms {
     }
 
     /// Where the Mac should play: Kodo's output while speakers play together, or else their
-    /// lead, so the volume keys reach them. One speaker is its own lead. While every ticked
-    /// speaker is away the Mac stays where macOS put it, unless that's Kodo's output, which
+    /// lead, so the volume keys reach them. One speaker is its own lead. While no ticked
+    /// speaker is listed the Mac stays where macOS put it, unless that's Kodo's output, which
     /// would play nothing.
     private var wantedDefault: AudioDevice? {
         guard !activeOutputs.isEmpty else {
