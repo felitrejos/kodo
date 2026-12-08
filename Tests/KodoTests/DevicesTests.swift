@@ -28,6 +28,19 @@ struct DevicesTests {
         #expect(model.rooms.activeOutputs == [speakers, klipsch])
     }
 
+    @Test func aMoveAwayFromAnOutputThatLeftIsADeparture() {
+        let move = OutputMove(from: klipsch.id, to: speakers, connected: [speakers.id], connectedAt: nil)
+        #expect(move.departed)
+        #expect(!move.arrived)
+        #expect(!OutputMove(from: klipsch.id, to: speakers, connected: [speakers.id, klipsch.id], connectedAt: nil).departed)
+    }
+
+    @Test func aMoveToAnOutputThatJustConnectedIsAnArrival() {
+        let now = ContinuousClock.now
+        #expect(OutputMove(from: speakers.id, to: klipsch, connected: [speakers.id, klipsch.id], connectedAt: now - .seconds(3), now: now).arrived)
+        #expect(!OutputMove(from: speakers.id, to: klipsch, connected: [speakers.id, klipsch.id], connectedAt: now - .seconds(60), now: now).arrived)
+    }
+
     @Test func hidingASpeakerDropsKodosVolumeForIt() {
         let model = PreviewData.model()
         let display = PreviewData.display

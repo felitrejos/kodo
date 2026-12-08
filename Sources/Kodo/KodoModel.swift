@@ -39,9 +39,11 @@ final class KodoModel {
     }
 
     /// Fixed sample data for designing the menu without touching any audio.
+    /// Kodo's own output is there while its status says the driver is installed.
     convenience init(previewOutputs: [AudioDevice], apps: [AudioApp], settings: KodoSettings, defaultOutputID: AudioObjectID?, kodoOutputStatus: KodoOutput.Status = .unavailable) {
         let store = SettingsStore(preview: settings)
-        let devices = Devices(preview: previewOutputs, defaultOutputID: defaultOutputID, store: store)
+        let kodoOutput = [.installed, .outdated].contains(kodoOutputStatus) ? PreviewData.kodoOutput : nil
+        let devices = Devices(preview: previewOutputs, kodoOutput: kodoOutput, defaultOutputID: defaultOutputID, store: store)
         self.init(store: store, devices: devices, apps: apps, kodoOutputStatus: kodoOutputStatus)
     }
 
@@ -56,7 +58,7 @@ final class KodoModel {
         devices.listen(
             devicesChanged: { [weak self] in self?.devicesChanged() },
             outputLevelChanged: { [weak rooms] in rooms?.followOutputLevel() })
-        refreshDefaultOutput()
+        refreshHardwareLevels()
         mixer.listenForProcessChanges()
         mixer.refresh()
         _ = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
@@ -109,20 +111,17 @@ final class KodoModel {
     /// the speakers playing together pick it up again with its saved volume and delay.
     private func devicesChanged() {
         let wasPlaying = rooms.outputsInSync == nil ? [] : rooms.playingSet
-        if devices.refreshOutputs() {
+        let (outputsChanged, move) = devices.refresh()
+        if outputsChanged {
             engines.recordDepartures(from: wasPlaying)
         }
-        refreshDefaultOutput()
-        engines.reconcile()
-        rooms.rememberBalance()
-    }
-
-    private func refreshDefaultOutput() {
         // Restarting Core Audio for the driver moves the Mac's output by itself.
-        if devices.refreshDefaultOutput(), !soundMenu.isInstalling {
-            rooms.defaultOutputMoved()
+        if let move, !soundMenu.isInstalling {
+            rooms.defaultOutputMoved(move)
         }
         refreshHardwareLevels()
+        engines.reconcile()
+        rooms.rememberBalance()
     }
 
     private func refreshHardwareLevels() {

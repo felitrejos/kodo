@@ -44,6 +44,83 @@ struct RoomsTests {
         #expect(model.devices.defaultOutputID == airPods.id)
     }
 
+    // MARK: - Following macOS
+
+    /// macOS moving the Mac's output by itself, or for a pick in the Sound menu.
+    private func macOSMoves(_ model: KodoModel, _ move: OutputMove) throws {
+        try model.devices.makeDefault(move.to)
+        model.rooms.defaultOutputMoved(move)
+    }
+
+    @Test func pickingASpeakerInTheSoundMenuLeavesJustThatOneTicked() throws {
+        let model = PreviewData.model()
+        try macOSMoves(model, OutputMove(to: airPods))
+        #expect(model.rooms.activeOutputs == [airPods])
+        #expect(model.devices.defaultOutputID == airPods.id)
+    }
+
+    @Test func pickingKodoInTheSoundMenuBringsBackTheLastSet() throws {
+        let model = PreviewData.model(ticks: ["airpods"], kodoOutputStatus: .installed)
+        try macOSMoves(model, OutputMove(to: PreviewData.kodoOutput))
+        #expect(model.rooms.activeOutputs == [speakers, klipsch])
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
+    }
+
+    @Test func aDefaultThatDisappearsLeavesTheTicksAlone() throws {
+        var settings = PreviewData.settings
+        settings.ticks = ["airpods"]
+        let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, defaultOutputID: nil)
+        try macOSMoves(model, OutputMove(to: speakers, departed: true))
+        #expect(model.rooms.isTicked(airPods))
+        #expect(!model.rooms.isTicked(speakers))
+    }
+
+    @Test func whenTheLeadLeavesWithoutTheDriverTheMacPlaysThroughTheNextLead() throws {
+        let model = KodoModel(previewOutputs: [speakers, airPods], apps: [], settings: PreviewData.settings, defaultOutputID: nil)
+        try macOSMoves(model, OutputMove(to: airPods, departed: true))
+        #expect(model.rooms.isTicked(klipsch))
+        #expect(!model.rooms.isTicked(airPods))
+        #expect(model.devices.defaultOutputID == speakers.id)
+    }
+
+    @Test func aTickedSpeakerReconnectingDoesNotBreakTheSet() throws {
+        let model = PreviewData.model(ticks: ["speakers", "klipsch", "airpods"], kodoOutputStatus: .installed)
+        try macOSMoves(model, OutputMove(to: airPods, arrived: true))
+        #expect(model.rooms.activeOutputs == [speakers, klipsch, airPods])
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
+    }
+
+    @Test func launchTakesASpeakerPickedWhileKodoWasClosed() {
+        let model = KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: [], settings: PreviewData.settings, defaultOutputID: airPods.id)
+        model.rooms.startUp()
+        #expect(model.rooms.activeOutputs == [airPods])
+    }
+
+    @Test func launchKeepsTheTicksWhenTheMacFellBackToItsSpeakers() {
+        var settings = PreviewData.settings
+        settings.ticks = ["klipsch", "airpods"]
+        let model = KodoModel(previewOutputs: [speakers, airPods], apps: [], settings: settings, defaultOutputID: speakers.id)
+        model.rooms.startUp()
+        #expect(model.rooms.isTicked(klipsch))
+        #expect(model.rooms.activeOutputs == [airPods])
+    }
+
+    @Test func theFirstLaunchTicksTheMacsOutput() {
+        var settings = PreviewData.settings
+        settings.ticks = []
+        let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, defaultOutputID: speakers.id)
+        model.rooms.startUp()
+        #expect(model.rooms.activeOutputs == [speakers])
+    }
+
+    @Test func launchBringsBackTheSpeakersKodoQuitWith() {
+        let model = KodoModel(
+            previewOutputs: [speakers, klipsch], apps: [], settings: PreviewData.settings, defaultOutputID: klipsch.id, kodoOutputStatus: .installed)
+        model.rooms.startUp()
+        #expect(model.rooms.activeOutputs == [speakers, klipsch])
+        #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
+    }
+
     @Test func theLeadIsTheWirelessSpeakerElseTheBuiltInOne() {
         let model = PreviewData.model()
         #expect(model.rooms.leadSpeaker == klipsch)

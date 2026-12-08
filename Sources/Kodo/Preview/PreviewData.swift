@@ -8,6 +8,7 @@ enum PreviewData {
     static let klipsch = AudioDevice(id: 2, uid: "klipsch", name: "Klipsch KD-400", transport: .bluetooth, outputChannels: 2, inputChannels: 0)
     static let airPods = AudioDevice(id: 3, uid: "airpods", name: "AirPods Pro", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
     static let airPodsMax = AudioDevice(id: 5, uid: "airpodsmax", name: "AirPods Max", transport: .bluetooth, outputChannels: 2, inputChannels: 1)
+    static let kodoOutput = AudioDevice(id: 9, uid: KodoOutput.deviceUID, name: "Kodo", transport: .other, outputChannels: 2, inputChannels: 0)
     static let display = AudioDevice(
         id: 4, uid: "display", name: "LG UltraFine", transport: .display, outputChannels: 2, inputChannels: 0, hasOwnVolume: false, hasOwnMute: false)
 
@@ -40,14 +41,14 @@ enum PreviewData {
         return settings
     }
 
-    /// The sample panel with `ticks` playing: the Klipsch leads two or more, and the Mac
-    /// plays through a speaker ticked alone.
+    /// The sample panel with `ticks` playing, and the Mac playing where they say.
     static func model(ticks: Set<String> = ["speakers", "klipsch"], kodoOutputStatus: KodoOutput.Status = .unavailable, hiddenApps: Set<String> = []) -> KodoModel {
         var settings = settings
         settings.ticks = ticks
         settings.hiddenApps = hiddenApps
         let outputs = [speakers, klipsch, airPods, airPodsMax, display]
-        let playing = ticks.count == 1 ? outputs.first { ticks.contains($0.uid) } : klipsch
-        return KodoModel(previewOutputs: outputs, apps: apps, settings: settings, defaultOutputID: playing?.id, kodoOutputStatus: kodoOutputStatus)
+        let model = KodoModel(previewOutputs: outputs, apps: apps, settings: settings, defaultOutputID: nil, kodoOutputStatus: kodoOutputStatus)
+        model.rooms.startUp()
+        return model
     }
 }

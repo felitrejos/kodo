@@ -33,7 +33,7 @@ final class Engines {
         init(_ device: AudioDevice) {
             sampleRate = device.nominalSampleRate
             outputChannels = device.id.streamChannelCounts(scope: kAudioObjectPropertyScopeOutput)
-            isAlive = ((try? device.id.read(kAudioDevicePropertyDeviceIsAlive, default: UInt32(1))) ?? 1) != 0
+            isAlive = device.isAlive
         }
     }
 

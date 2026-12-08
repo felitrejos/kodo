@@ -9,6 +9,11 @@ extension AudioDevice {
         return id == kAudioObjectUnknown ? nil : id
     }
 
+    /// Whether the device is still there to play to.
+    var isAlive: Bool {
+        ((try? id.read(kAudioDevicePropertyDeviceIsAlive, default: UInt32(1))) ?? 1) != 0
+    }
+
     func makeDefaultOutput() throws {
         try AudioObjectID.system.write(kAudioHardwarePropertyDefaultOutputDevice, id)
     }

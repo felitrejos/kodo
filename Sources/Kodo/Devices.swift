@@ -2,6 +2,32 @@ import AudioToolbox
 import CoreAudio
 import Observation
 
+/// The Mac's output moving without Kodo moving it: macOS moving on from a speaker that left,
+/// or someone picking an output in the Sound menu.
+struct OutputMove {
+    /// The output the Mac plays to now, Kodo's own included.
+    var to: AudioDevice
+    /// Whether the output it played to before is gone: unplugged, switched off or out of range.
+    var departed = false
+    /// Whether the output it plays to now just connected, as AirPods that take over do.
+    var arrived = false
+}
+
+extension OutputMove {
+    /// How long after a speaker connects a move to it counts as macOS switching to it by
+    /// itself rather than your pick.
+    static let arrivalWindow: Duration = .seconds(10)
+
+    /// The Mac's output moving from `oldID` to `output`. The old output departed if it isn't
+    /// among the `connected` IDs any more; the new one arrived if it connected at
+    /// `connectedAt`, less than ``arrivalWindow`` before `now`.
+    init(from oldID: AudioObjectID?, to output: AudioDevice, connected: Set<AudioObjectID>, connectedAt: ContinuousClock.Instant?, now: ContinuousClock.Instant = .now) {
+        to = output
+        departed = oldID.map { !connected.contains($0) } ?? false
+        arrived = connectedAt.map { now - $0 < Self.arrivalWindow } ?? false
+    }
+}
+
 /// The Mac's outputs as Core Audio reports them, which one the Mac plays to, and each one's
 /// volume and mute: its own, or Kodo's for a speaker that has none.
 @MainActor
@@ -24,6 +50,8 @@ final class Devices {
     /// engines play.
     @ObservationIgnored var changed: (AudioChange) -> Void = { _ in }
     @ObservationIgnored private var reportedLatencies: [AudioObjectID: Double] = [:]
+    /// When each output Kodo saw connect while running did so.
+    @ObservationIgnored private var connectedAt: [AudioObjectID: ContinuousClock.Instant] = [:]
     /// When Kodo last set each speaker's volume. A Bluetooth speaker reports a fast drag back
     /// late, as much as 0.6 s behind and in its own steps, so for a while after a write its
     /// readings are echoes, not news.
@@ -46,14 +74,17 @@ final class Devices {
         isPreview = false
         outputs = AudioDevice.all().filter(\.isOutput)
         kodoOutput = KodoOutput.device()
+        defaultOutputID = AudioDevice.defaultOutputID
         levelListeners.changed = { [weak self] in self?.levelChanged(on: $0) }
+        listenToLevels()
     }
 
     /// Fixed outputs for previews and tests, at 60% where they have a volume of their own.
-    init(preview outputs: [AudioDevice], defaultOutputID: AudioObjectID?, store: SettingsStore) {
+    init(preview outputs: [AudioDevice], kodoOutput: AudioDevice?, defaultOutputID: AudioObjectID?, store: SettingsStore) {
         self.store = store
         isPreview = true
         self.outputs = outputs
+        self.kodoOutput = kodoOutput
         self.defaultOutputID = defaultOutputID
         hardwareVolumes = Dictionary(uniqueKeysWithValues: outputs.filter(\.hasOwnVolume).map { ($0.id, Float(0.6)) })
         hardwareMutes = Dictionary(uniqueKeysWithValues: outputs.filter(\.hasOwnMute).map { ($0.id, false) })
@@ -107,9 +138,26 @@ final class Devices {
         changed(.engines)
     }
 
-    /// Reads the outputs and Kodo's own output again. Returns whether the outputs changed.
-    func refreshOutputs() -> Bool {
-        let current = AudioDevice.all().filter(\.isOutput)
+    /// Reads the outputs, Kodo's own output and the Mac's output again. Returns whether the
+    /// outputs changed, and how the Mac's output moved if Kodo didn't move it.
+    func refresh() -> (outputsChanged: Bool, move: OutputMove?) {
+        let outputsChanged = refreshOutputs()
+        guard let id = AudioDevice.defaultOutputID, id != defaultOutputID else {
+            return (outputsChanged, nil)
+        }
+        let oldID = defaultOutputID
+        defaultOutputID = id
+        listenToLevels()
+        guard let current = defaultOutput else {
+            return (outputsChanged, nil)
+        }
+        return (outputsChanged, OutputMove(from: oldID, to: current, connected: Set(everyOutput.map(\.id)), connectedAt: connectedAt[id]))
+    }
+
+    /// Reads the outputs that are there to play to, leaving out any that Core Audio still lists
+    /// after they stopped being alive.
+    private func refreshOutputs() -> Bool {
+        let current = AudioDevice.all().filter { $0.isOutput && $0.isAlive }
         let kodo = KodoOutput.device()
         let kodoOutputChanged = kodo != kodoOutput
         let outputsChanged = current != outputs
@@ -117,6 +165,12 @@ final class Devices {
             kodoOutput = kodo
         }
         if outputsChanged {
+            let now = ContinuousClock.now
+            let ids = Set(current.map(\.id))
+            connectedAt = connectedAt.filter { ids.contains($0.key) }
+            for output in current where !outputs.contains(where: { $0.id == output.id }) {
+                connectedAt[output.id] = now
+            }
             outputs = current
             reportedLatencies = [:]
         }
@@ -147,17 +201,6 @@ final class Devices {
             return nil
         }
         return kodoOutput?.id == defaultOutputID ? kodoOutput : outputs.first { $0.id == defaultOutputID }
-    }
-
-    /// Reads which output the Mac plays to. Returns whether it moved.
-    func refreshDefaultOutput() -> Bool {
-        let id = AudioDevice.defaultOutputID
-        guard id != defaultOutputID else {
-            return false
-        }
-        defaultOutputID = id
-        listenToLevels()
-        return true
     }
 
     /// Switches the Mac to `output` on Kodo's own account, noting it so the switch doesn't

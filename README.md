@@ -42,7 +42,9 @@ plays to both at once, in step over hours of listening. One speaker leads, and
 the others follow its clock, so a Bluetooth speaker never has its audio
 stretched to fit. The volume keys turn them all up and down together, keeping
 each speaker's balance. Option-click a speaker, or right-click it and choose
-Play Only Here, to go back to just that one.
+Play Only Here, to go back to just that one. Kodo follows your Mac too: pick a
+speaker in the Sound menu and it plays alone, while a ticked speaker that
+switches off keeps its tick.
 
 **Align for a perfect match.** Speakers line up on their own. For an exact
 match, click Align Speakers: Kodo plays a short chirp through each speaker,
