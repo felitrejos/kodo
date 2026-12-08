@@ -282,7 +282,7 @@ final class Engines {
 
     /// Counts a dropout for each speaker that was playing in the group and no longer is.
     func recordDepartures(from wasPlaying: Set<String>) {
-        for uid in wasPlaying.subtracting(rooms.activeOutputs.map(\.uid)) {
+        for uid in wasPlaying.subtracting(rooms.playingSet) {
             recordDropout(uid)
         }
     }

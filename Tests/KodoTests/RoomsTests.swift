@@ -74,7 +74,7 @@ struct RoomsTests {
 
     @Test func measurementsTakenWithTodaysLeadLineTheGroupUp() throws {
         var settings = PreviewData.settings
-        settings.activeGroup.measuredLeadUID = "klipsch"
+        settings.alignments[0].measuredLeadUID = "klipsch"
         let model = KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, isSyncOn: true, defaultOutputID: klipsch.id)
         #expect(!model.rooms.needsCalibration)
         #expect(model.rooms.measurement(for: klipsch) != nil)
@@ -247,28 +247,39 @@ struct RoomsTests {
         model.rooms.addDrifts(["speakers": 0.001])
         let fresh = ["speakers": Measurement(latency: 0.27, spread: 0), "klipsch": Measurement(latency: 0.25, spread: 0)]
         model.rooms.recordCalibration(CalibrationOutcome(measurements: fresh), leadUID: "klipsch")
-        #expect(model.rooms.group.measurements == fresh)
-        #expect(model.rooms.group.measuredLeadUID == "klipsch")
-        #expect(model.rooms.group.drifts.isEmpty)
+        #expect(model.rooms.alignment?.measurements == fresh)
+        #expect(model.rooms.alignment?.measuredLeadUID == "klipsch")
+        #expect(model.rooms.alignment?.drifts.isEmpty == true)
         #expect(changes == [.mix, .mix])
     }
 
-    @Test func anAlignmentWithTheSameLeadKeepsOtherSpeakersButDropsUnsteadyOnes() {
+    @Test func anAlignmentWithTheSameLeadKeepsOtherSpeakersButDropsUnsteadyOnes() throws {
         let model = model(measuredWith: "klipsch")
+        let speakersBefore = try #require(model.rooms.measurement(for: speakers))
         let klipschNow = Measurement(latency: 0.25, spread: 0)
+        model.rooms.recordCalibration(CalibrationOutcome(measurements: ["klipsch": klipschNow]), leadUID: "klipsch")
+        #expect(model.rooms.alignment?.measurements == ["klipsch": klipschNow, "speakers": speakersBefore])
         model.rooms.recordCalibration(CalibrationOutcome(measurements: ["klipsch": klipschNow], unsteady: ["speakers"]), leadUID: "klipsch")
-        #expect(model.rooms.group.measurements == ["klipsch": klipschNow, "airpodsmax": Self.oldMeasurement])
+        #expect(model.rooms.alignment?.measurements == ["klipsch": klipschNow])
     }
 
-    private static let oldMeasurement = Measurement(latency: 0.3, spread: 0)
-
-    /// The preview group, measured with `lead`, with an extra old measurement for a speaker
-    /// that isn't in it any more.
+    /// The preview group, measured with `lead`.
     private func model(measuredWith lead: String) -> KodoModel {
         var settings = PreviewData.settings
-        settings.activeGroup.measuredLeadUID = lead
-        settings.activeGroup.measurements["airpodsmax"] = Self.oldMeasurement
+        settings.alignments[0].measuredLeadUID = lead
         return KodoModel(previewOutputs: [speakers, klipsch], apps: [], settings: settings, isSyncOn: true, defaultOutputID: klipsch.id)
+    }
+
+    @Test func anAlignmentBelongsToTheExactSetOfSpeakersPlaying() throws {
+        let model = PreviewData.model()
+        let pair = ["speakers": Measurement(latency: 0.27, spread: 0), "klipsch": Measurement(latency: 0.25, spread: 0)]
+        model.rooms.recordCalibration(CalibrationOutcome(measurements: pair), leadUID: "klipsch")
+        model.rooms.choose(airPods)
+        let trio = ["speakers": Measurement(latency: 0.28, spread: 0), "klipsch": Measurement(latency: 0.26, spread: 0), "airpods": Measurement(latency: 0.31, spread: 0)]
+        model.rooms.recordCalibration(CalibrationOutcome(measurements: trio), leadUID: try #require(model.rooms.leadSpeaker).uid)
+        #expect(model.rooms.measurement(for: klipsch) == trio["klipsch"])
+        model.rooms.choose(airPods)
+        #expect(model.rooms.measurement(for: klipsch) == pair["klipsch"])
     }
 
     @Test func everyDriftKeepInSyncHearsAddsUp() {

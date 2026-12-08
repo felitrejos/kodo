@@ -98,9 +98,23 @@ final class Rooms {
         return active.first { $0.transport == .builtIn } ?? active.first
     }
 
-    /// The group's alignment results, if they were measured with today's lead.
+    /// The speakers playing together, whose alignment results apply now.
+    var playingSet: Set<String> {
+        Set(activeOutputs.map(\.uid))
+    }
+
+    /// The alignment results for the speakers playing together, if you aligned them.
+    var alignment: SpeakerSet? {
+        let speakers = playingSet
+        return store.settings.alignments.first { $0.speakers == speakers }
+    }
+
+    /// The alignment's measurements, if they were taken with today's lead.
     private var measurements: [String: Measurement] {
-        group.measuredLeadUID == leadSpeaker?.uid ? group.measurements : [:]
+        guard let alignment, alignment.measuredLeadUID == leadSpeaker?.uid else {
+            return [:]
+        }
+        return alignment.measurements
     }
 
     /// How long each playing speaker waits so the group sounds as one.
@@ -109,9 +123,10 @@ final class Rooms {
         let latencies = Dictionary(uniqueKeysWithValues: active.compactMap { output in
             measurements[output.uid].map { (output.uid, $0.latency) }
         })
-        var delays = AlignmentPlan.delays(latencies: latencies, corrections: group.drifts)
+        let drifts = alignment?.drifts ?? [:]
+        var delays = AlignmentPlan.delays(latencies: latencies, corrections: drifts)
         for output in active where delays[output.uid] == nil {
-            delays[output.uid] = max(group.drifts[output.uid] ?? 0, 0)
+            delays[output.uid] = max(drifts[output.uid] ?? 0, 0)
         }
         return delays
     }
@@ -259,29 +274,43 @@ final class Rooms {
 
     // MARK: - Alignment
 
-    /// Keeps an alignment's results for the group, measured with `leadUID` as the clock.
+    /// Keeps an alignment's results for the speakers playing together, measured with
+    /// `leadUID` as the clock.
     func recordCalibration(_ outcome: CalibrationOutcome, leadUID: String) {
-        // Measurements under another lead don't mix with these; start over.
-        if group.measuredLeadUID != leadUID {
-            store.settings.activeGroup.measurements = [:]
+        updateAlignment { alignment in
+            // Measurements under another lead don't mix with these; start over.
+            if alignment.measuredLeadUID != leadUID {
+                alignment.measurements = [:]
+            }
+            alignment.measurements.merge(outcome.measurements) { $1 }
+            alignment.measuredLeadUID = leadUID
+            // A speaker without a steady answer goes back to the approximate alignment rather
+            // than keeping an old number that may be just as wrong.
+            for uid in outcome.unsteady + outcome.unheard {
+                alignment.measurements[uid] = nil
+            }
+            // Fresh measurements start clean; old automatic corrections no longer apply.
+            alignment.drifts = [:]
+            alignment.calibratedAt = .now
         }
-        store.settings.activeGroup.measurements.merge(outcome.measurements) { $1 }
-        store.settings.activeGroup.measuredLeadUID = leadUID
-        // A speaker without a steady answer goes back to the approximate alignment rather
-        // than keeping an old number that may be just as wrong.
-        for uid in outcome.unsteady + outcome.unheard {
-            store.settings.activeGroup.measurements[uid] = nil
-        }
-        // Fresh measurements start clean; old automatic corrections no longer apply.
-        store.settings.activeGroup.drifts = [:]
-        store.settings.activeGroup.calibratedAt = .now
         changed(.mix)
     }
 
     /// Adds the extra delay the sync check heard each speaker needs.
     func addDrifts(_ corrections: [String: Double]) {
-        store.settings.activeGroup.drifts.merge(corrections) { $0 + $1 }
+        updateAlignment { $0.drifts.merge(corrections) { $0 + $1 } }
         changed(.mix)
+    }
+
+    private func updateAlignment(_ update: (inout SpeakerSet) -> Void) {
+        let speakers = playingSet
+        guard let index = store.settings.alignments.firstIndex(where: { $0.speakers == speakers }) else {
+            var alignment = SpeakerSet(speakers: speakers)
+            update(&alignment)
+            store.settings.alignments.append(alignment)
+            return
+        }
+        update(&store.settings.alignments[index])
     }
 
     // MARK: - Volume keys

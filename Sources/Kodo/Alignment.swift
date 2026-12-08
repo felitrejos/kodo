@@ -2,8 +2,8 @@ import AVFoundation
 import Foundation
 import Observation
 
-/// Lines a group's speakers up by ear: Align plays a chirp through each one, then a check
-/// listens to the music now and then to catch drift.
+/// Lines speakers playing together up by ear: Align plays a chirp through each one, then a
+/// check listens to the music now and then to catch drift.
 @MainActor
 @Observable
 final class Alignment {
@@ -13,8 +13,8 @@ final class Alignment {
     }
 
     private(set) var calibration: CalibrationProgress?
-    /// When the sync check last heard a group in step, or put it back in step.
-    private(set) var lastSyncCheck: (groupID: UUID, date: Date)?
+    /// When the sync check last heard a set of speakers in step, or put it back in step.
+    private(set) var lastSyncCheck: (speakers: Set<String>, date: Date)?
 
     @ObservationIgnored private var calibrationTask: Task<Void, Never>?
     @ObservationIgnored private var syncCheckTask: Task<Void, Never>?
@@ -89,21 +89,21 @@ final class Alignment {
         guard let engine = engines.syncEngine, let microphone = AudioDevice.calibrationMicrophone() else {
             return
         }
-        let groupID = rooms.group.id
+        let speakers = rooms.playingSet
         let checker = SyncChecker(engine: engine, microphone: microphone, outputs: rooms.activeOutputs) { [weak self] output in
             self?.engines.applyMix(moving: output)
         }
         do {
             let result = try await checker.check()
-            guard rooms.group.id == groupID else {
+            guard rooms.playingSet == speakers else {
                 return
             }
             switch result {
             case .corrected(let corrections):
                 rooms.addDrifts(corrections)
-                lastSyncCheck = (groupID, .now)
+                lastSyncCheck = (speakers, .now)
             case .inStep:
-                lastSyncCheck = (groupID, .now)
+                lastSyncCheck = (speakers, .now)
             case .unclear:
                 break
             }
@@ -127,7 +127,7 @@ final class Alignment {
             return
         }
 
-        let groupID = rooms.group.id
+        let speakers = rooms.playingSet
         let calibrator = Calibrator(engine: engine, microphone: microphone)
         calibration = CalibrationProgress(output: "", fraction: 0)
         defer { calibration = nil }
@@ -135,7 +135,7 @@ final class Alignment {
             let outcome = try await calibrator.measure { [weak self] output, fraction in
                 self?.calibration = CalibrationProgress(output: output.name, fraction: fraction)
             }
-            guard rooms.group.id == groupID else {
+            guard rooms.playingSet == speakers else {
                 return
             }
             rooms.recordCalibration(outcome, leadUID: engine.clockDevice.uid)

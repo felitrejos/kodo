@@ -74,11 +74,11 @@ struct AlignRow: View {
         if model.rooms.needsCalibration {
             return "Plays a short chirp on each to time them"
         }
-        let group = model.rooms.group
-        if let check = model.alignment.lastSyncCheck, check.groupID == group.id, check.date > group.calibratedAt ?? .distantPast {
+        let calibratedAt = model.rooms.alignment?.calibratedAt
+        if let check = model.alignment.lastSyncCheck, check.speakers == model.rooms.playingSet, check.date > calibratedAt ?? .distantPast {
             return "Kept in sync \(check.date.formatted(.relative(presentation: .named)))"
         }
-        guard let date = group.calibratedAt else {
+        guard let date = calibratedAt else {
             return "Aligned"
         }
         return "Aligned \(date.formatted(.relative(presentation: .named)))"

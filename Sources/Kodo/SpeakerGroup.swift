@@ -1,21 +1,11 @@
 import Foundation
 
 /// A saved set of speakers that play together, like "Living room" or "Desk".
-///
-/// Alignment results belong to the group, not the speaker: the aggregate pads each member
-/// to the slowest one, so the same speaker measures differently next to different company.
 struct SpeakerGroup: Codable, Equatable, Identifiable {
     var id = UUID()
     var name: String
     /// Device UIDs, which survive reconnects and reboots.
     var outputs: Set<String> = []
-    var measurements: [String: Measurement] = [:]
-    /// Automatic corrections per speaker, in seconds, which the next Align clears.
-    var drifts: [String: Double] = [:]
-    var calibratedAt: Date?
-    /// The lead when the measurements were taken. Resampling adds a little delay to every
-    /// speaker but the lead, so measurements only hold for the lead they were taken with.
-    var measuredLeadUID: String?
 
     init(name: String) {
         self.name = name
@@ -27,18 +17,5 @@ struct SpeakerGroup: Codable, Equatable, Identifiable {
         id = try container.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
         name = try container.decodeIfPresent(String.self, forKey: .name) ?? "Speakers"
         outputs = try container.decodeIfPresent(Set<String>.self, forKey: .outputs) ?? []
-        measurements = try container.decodeIfPresent([String: Measurement].self, forKey: .measurements) ?? [:]
-        drifts = try container.decodeIfPresent([String: Double].self, forKey: .drifts) ?? [:]
-        let legacy = try decoder.container(keyedBy: LegacyKeys.self)
-        let trims = try legacy.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
-        drifts.merge(trims, uniquingKeysWith: +)
-        calibratedAt = try container.decodeIfPresent(Date.self, forKey: .calibratedAt)
-        // Alignments from before leads existed always had the built-in speakers as the clock.
-        measuredLeadUID = try container.decodeIfPresent(String.self, forKey: .measuredLeadUID)
-            ?? (measurements["BuiltInSpeakerDevice"] != nil ? "BuiltInSpeakerDevice" : nil)
-    }
-
-    private enum LegacyKeys: String, CodingKey {
-        case trims
     }
 }

@@ -6,6 +6,8 @@ struct KodoSettings: Codable, Equatable {
     /// Always at least one; the menu shows the active one.
     var groups = [SpeakerGroup(name: "My Speakers")]
     var activeGroupID: UUID
+    /// Alignment results, one for each set of speakers you aligned.
+    var alignments: [SpeakerSet] = []
     /// Whether you turned Speaker Sync on. It stays on while the group's speakers are away,
     /// so they pick up where they left off when they reconnect.
     var syncEnabled = false
@@ -37,10 +39,9 @@ struct KodoSettings: Codable, Equatable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case groups, activeGroupID, syncEnabled, hiddenOutputs
+        case groups, activeGroupID, alignments, syncEnabled, hiddenOutputs
         case appVolumes, mutedApps, appRoutes, hiddenApps, kodoVolumes, kodoMutes, lastOutputUID, skippedDriverVersion
-        // From before groups existed, read once to build the first group.
-        case selectedOutputs, measurements, trims, calibratedAt
+        case selectedOutputs
     }
 
     /// Fields added later are missing from older saves; default them instead of losing the rest.
@@ -51,10 +52,16 @@ struct KodoSettings: Codable, Equatable {
         } else {
             var group = SpeakerGroup(name: "My Speakers")
             group.outputs = try container.decodeIfPresent(Set<String>.self, forKey: .selectedOutputs) ?? []
-            group.measurements = try container.decodeIfPresent([String: Measurement].self, forKey: .measurements) ?? [:]
-            group.drifts = try container.decodeIfPresent([String: Double].self, forKey: .trims) ?? [:]
-            group.calibratedAt = try container.decodeIfPresent(Date.self, forKey: .calibratedAt)
             groups = [group]
+        }
+        if let alignments = try container.decodeIfPresent([SpeakerSet].self, forKey: .alignments) {
+            self.alignments = alignments
+        } else if let groups = try container.decodeIfPresent([SpeakerSet].self, forKey: .groups) {
+            alignments = Self.carriedOver(groups)
+        } else {
+            var set = try SpeakerSet(from: decoder)
+            set.speakers = groups[0].outputs
+            alignments = Self.carriedOver([set])
         }
         let activeID = try container.decodeIfPresent(UUID.self, forKey: .activeGroupID)
         activeGroupID = groups.contains { $0.id == activeID } ? activeID ?? groups[0].id : groups[0].id
@@ -74,6 +81,7 @@ struct KodoSettings: Codable, Equatable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(groups, forKey: .groups)
         try container.encode(activeGroupID, forKey: .activeGroupID)
+        try container.encode(alignments, forKey: .alignments)
         try container.encode(syncEnabled, forKey: .syncEnabled)
         try container.encode(hiddenOutputs, forKey: .hiddenOutputs)
         try container.encode(appVolumes, forKey: .appVolumes)
@@ -100,6 +108,15 @@ struct KodoSettings: Codable, Equatable {
         }
     }
 
+    /// Alignments saved on groups, before they belonged to a set of speakers: those of two or
+    /// more speakers with something measured, the newest where groups shared their speakers.
+    private static func carriedOver(_ saved: [SpeakerSet]) -> [SpeakerSet] {
+        let aligned = saved.filter { $0.speakers.count > 1 && $0.isAligned }
+        let newestFirst = aligned.sorted { ($0.calibratedAt ?? .distantPast) > ($1.calibratedAt ?? .distantPast) }
+        var seen: Set<Set<String>> = []
+        return newestFirst.filter { seen.insert($0.speakers).inserted }
+    }
+
     /// Saved measurements whose runs disagreed by more than this are dropped at launch.
     static let trustedSpread = 0.005
 
@@ -113,8 +130,8 @@ struct KodoSettings: Codable, Equatable {
     /// apps and speakers left at full volume and otherwise untouched, which Kodo shouldn't
     /// capture; and anything set for an app you hid, which Kodo leaves alone.
     mutating func tidyForLaunch() {
-        for index in groups.indices {
-            groups[index].measurements = groups[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
+        for index in alignments.indices {
+            alignments[index].measurements = alignments[index].measurements.filter { $0.value.spread <= Self.trustedSpread }
         }
         appVolumes = appVolumes.filter { id, volume in
             !hiddenApps.contains(id) && (!Self.isFullVolume(volume) || mutedApps.contains(id) || appRoutes[id] != nil)

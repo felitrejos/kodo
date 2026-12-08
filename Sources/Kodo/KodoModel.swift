@@ -128,7 +128,7 @@ final class KodoModel {
     /// A speaker that reconnects gets a new object ID, which changes the needed setups, so
     /// the group picks it up again with its saved volume and delay.
     private func devicesChanged() {
-        let wasPlaying = rooms.isSyncPlaying ? Set(rooms.activeOutputs.map(\.uid)) : []
+        let wasPlaying = rooms.isSyncPlaying ? rooms.playingSet : []
         if devices.refreshOutputs() {
             engines.recordDepartures(from: wasPlaying)
         }

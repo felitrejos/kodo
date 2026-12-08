@@ -43,14 +43,14 @@ speaker never has its audio stretched to fit. The volume keys turn the whole
 group up and down together, keeping each speaker's balance.
 
 **Groups for every room.** Save sets of speakers, like "Living Room" or "Desk",
-each with its own tuning, and switch between them from the menu bar
-icon's right-click menu.
+and switch between them from the menu bar icon's right-click menu.
 When a group's speaker turns back on, it rejoins by itself.
 
 **Align for a perfect match.** Speakers line up on their own. For an exact
 match, click Align Speakers: Kodo plays a short chirp through each speaker,
-listens with your Mac's microphone, and corrects the difference. From then on it
-checks again now and then by listening to the music itself, no chirps needed.
+listens with your Mac's microphone, and corrects the difference. Kodo remembers
+the result for that set of speakers, and from then on it checks again now and
+then by listening to the music itself, no chirps needed.
 
 **A volume for every app.** Every app playing sound gets its own slider, and
 the speaker inside it mutes that app. Drag past the notch at 100% to boost a

@@ -26,11 +26,13 @@ enum PreviewData {
         var settings = KodoSettings()
         var livingRoom = SpeakerGroup(name: "Living Room")
         livingRoom.outputs = ["speakers", "klipsch"]
-        livingRoom.measurements = [
+        var aligned = SpeakerSet(speakers: livingRoom.outputs)
+        aligned.measurements = [
             "speakers": Measurement(latency: 0.2685, spread: 0),
             "klipsch": Measurement(latency: 0.2496, spread: 0.0002),
         ]
-        livingRoom.calibratedAt = .now.addingTimeInterval(-2 * 86_400)
+        aligned.calibratedAt = .now.addingTimeInterval(-2 * 86_400)
+        settings.alignments = [aligned]
         var desk = SpeakerGroup(name: "Desk")
         desk.outputs = ["speakers", "airpodsmax"]
         settings.groups = [livingRoom, desk]

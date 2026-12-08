@@ -158,7 +158,7 @@ over one buffer, so the moves don't click.
 - Listen, don't poll. Apps, playback, devices and levels all reach Kodo through
   Core Audio listeners and the list of running apps, so an idle Kodo with the
   menu closed wakes for nothing. The only repeating timers are the dropout check
-  and the sync check, both only while Sync plays. The sync check only listens once a group is aligned.
+  and the sync check, both only while Sync plays. The sync check only listens once the speakers playing are aligned.
 - Give `Binding(get:set:)` a closure, `set: { model.rooms.choose($0) }`, never a bare
   method like `set: model.rooms.choose`. Swift 6.3, which CI uses, crashes while
   building the conversion for a main-actor method passed that way.
