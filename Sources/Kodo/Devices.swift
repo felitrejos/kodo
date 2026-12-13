@@ -111,7 +111,7 @@ final class Devices {
         outputs.filter { !isHidden($0) }
     }
 
-    /// Connected outputs you hid, for Settings to bring back.
+    /// Connected outputs you hid, for the icon's menu to bring back.
     var hiddenOutputs: [AudioDevice] {
         outputs.filter(isHidden)
     }

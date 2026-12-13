@@ -171,7 +171,7 @@ final class Mixer {
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     }
 
-    /// Apps you hid that are running or installed, for Settings to bring back.
+    /// Apps you hid that are running or installed, for the icon's menu to bring back.
     var hiddenApps: [(id: String, name: String)] {
         store.settings.hiddenApps
             .compactMap { id in name(ofApp: id).map { (id, $0) } }

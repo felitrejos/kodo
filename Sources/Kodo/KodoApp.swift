@@ -1,8 +1,8 @@
-import SwiftUI
+import AppKit
 
 @main
 enum Entry {
-    static func main() {
+    @MainActor static func main() {
         if CommandLine.arguments.contains("--list-devices") {
             listDevices()
             return
@@ -18,7 +18,11 @@ enum Entry {
         guard !others.contains(where: { $0.processIdentifier != ProcessInfo.processInfo.processIdentifier }) else {
             return
         }
-        KodoApp.main()
+        let delegate = AppDelegate()
+        NSApplication.shared.delegate = delegate
+        withExtendedLifetime(delegate) {
+            NSApplication.shared.run()
+        }
     }
 
     /// A quick look at what Kodo sees, without touching any audio.
@@ -34,24 +38,26 @@ enum Entry {
     }
 }
 
-struct KodoApp: App {
-    @NSApplicationDelegateAdaptor private var delegate: AppDelegate
-
-    var body: some Scene {
-        Settings {
-            SettingsView(model: delegate.model)
-        }
-    }
-}
-
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = KodoModel()
+    private let model = KodoModel()
     private var menuBar: MenuBarController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = Self.mainMenu
         menuBar = MenuBarController(model: model)
         model.soundMenu.failed = { SoundMenuPrompt.showFailure($0) }
         SoundMenuPrompt.askIfNeeded(model.soundMenu)
+    }
+
+    /// Never shown, since Kodo has no Dock icon; it's what answers ⌘Q while the panel is open.
+    private static var mainMenu: NSMenu {
+        let appMenu = NSMenu()
+        appMenu.addItem(.quitKodo)
+        let appItem = NSMenuItem()
+        appItem.submenu = appMenu
+        let menu = NSMenu()
+        menu.addItem(appItem)
+        return menu
     }
 }

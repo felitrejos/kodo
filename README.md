@@ -45,7 +45,7 @@ speakers and set each app's volume.
   Add Kodo to the list, and picking it brings back the speakers you last played
   together.
 - **Stays out of the way.** Right-click an app or speaker you never use to hide
-  it; Settings brings it back.
+  it; Show Hidden in the menu bar icon's right-click menu brings it back.
 
 <p align="center">
   <picture>
@@ -86,8 +86,8 @@ with the others.
 was playing to Kodo, it moves to one of your speakers.
 
 **Why does adding Kodo to the Sound menu ask for my password?** It installs a
-small audio driver in a system folder. Add or remove it from Settings or the
-menu bar icon's right-click menu; Kodo restarts afterwards.
+small audio driver in a system folder. Add or remove it from the menu bar
+icon's right-click menu; Kodo restarts afterwards.
 
 ## The name
 

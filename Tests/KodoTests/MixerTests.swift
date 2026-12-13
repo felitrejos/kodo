@@ -16,7 +16,7 @@ struct MixerTests {
         #expect(model.mixer.visibleApps.map(\.name) == ["Dia", "Discord", "Music", "Zoom"])
     }
 
-    @Test func aHiddenAppWaitsInSettingsUntilShown() throws {
+    @Test func aHiddenAppStaysOutOfTheMenuUntilShown() throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)
         model.mixer.hide(dia)

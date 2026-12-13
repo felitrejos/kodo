@@ -34,21 +34,6 @@ struct Snapshots {
         try await shot("reduce-motion", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceMotion, true)) }
     }
 
-    @Test func settings() async throws {
-        for scheme in [ColorScheme.light, .dark] {
-            let host = NSHostingView(rootView: SettingsView(model: PreviewData.model(kodoOutputStatus: .notInstalled, hiddenApps: ["Zoom"])))
-            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
-            window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1)
-            window.contentView = host
-            window.setContentSize(host.fittingSize)
-            window.orderFrontRegardless()
-            try await Task.sleep(for: .milliseconds(900))
-            try capture(window, as: "settings-\(scheme == .light ? "light" : "dark")")
-            window.orderOut(nil)
-        }
-    }
-
     private func shot(_ name: String, _ model: KodoModel, _ scheme: ColorScheme, opaque: Bool = false, downs: Int = 0, environment: (AnyView) -> AnyView = { $0 }) async throws {
         let fill = opaque ? Color(nsColor: .windowBackgroundColor) : scheme == .light ? Color(white: 0.97, opacity: 0.94) : Color(white: 0.14, opacity: 0.94)
         let root = environment(AnyView(MenuContent(model: model)))
