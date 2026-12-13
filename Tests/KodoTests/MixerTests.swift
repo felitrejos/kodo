@@ -16,7 +16,7 @@ struct MixerTests {
         #expect(model.mixer.visibleApps.map(\.name) == ["Dia", "Discord", "Music", "Zoom"])
     }
 
-    @Test func aHiddenAppWaitsInSettingsUntilShown() throws {
+    @Test func aHiddenAppStaysOutOfTheMenuUntilShown() throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)
         model.mixer.hide(dia)
@@ -48,41 +48,52 @@ struct MixerTests {
         let model = PreviewData.model()
         let music = try app("Music", in: model)
         model.mixer.changeVolume(of: music, by: 0.05)
-        #expect(abs(model.mixer.volume(for: music) - 1.35) < 1e-6)
+        #expect(abs(model.mixer.volume(for: music) - 0.75) < 1e-6)
         model.mixer.changeVolume(of: music, by: 1)
-        #expect(model.mixer.volume(for: music) == VolumeScale.maximum)
+        #expect(model.mixer.volume(for: music) == 1)
+    }
+
+    @Test func draggingAnAppToTheLeftEndMutesItAtTheLevelTheGestureStartedFrom() throws {
+        let model = PreviewData.model()
+        let dia = try app("Dia", in: model)
+        let start = model.mixer.sliderValue(for: dia)
+        model.mixer.setSliderValue(0.01, for: dia, gestureStart: start)
+        model.mixer.setSliderValue(0, for: dia, gestureStart: start)
+        #expect(model.mixer.isMuted(dia))
+        #expect(model.mixer.sliderValue(for: dia) == 0)
+        model.mixer.toggleMute(dia)
+        #expect(!model.mixer.isMuted(dia))
+        #expect(abs(model.mixer.volume(for: dia) - 0.45) < 1e-6)
+    }
+
+    @Test func aStepDownToNothingMutesAndAStepUpStartsFromTheLeftEnd() throws {
+        let model = PreviewData.model()
         let dia = try app("Dia", in: model)
         model.mixer.changeVolume(of: dia, by: -1)
-        #expect(model.mixer.volume(for: dia) == 0)
+        #expect(model.mixer.isMuted(dia))
+        #expect(model.mixer.volume(for: dia) == 0.45)
+        model.mixer.changeVolume(of: dia, by: 0.05)
+        #expect(!model.mixer.isMuted(dia))
+        #expect(abs(model.mixer.volume(for: dia) - 0.05) < 1e-6)
     }
 
-    @Test func theSliderGoesPastFullVolumeAboveItsNotch() throws {
+    @Test func anAppsSliderIsItsVolumeAndFullIsFullVolume() throws {
         let model = PreviewData.model()
         let dia = try app("Dia", in: model)
-        model.mixer.setSliderValue(1, for: dia)
-        #expect(model.mixer.volume(for: dia) == VolumeScale.maximum)
-        model.mixer.setSliderValue(VolumeScale.fullPosition, for: dia)
+        #expect(abs(model.mixer.sliderValue(for: dia) - 0.45) < 1e-6)
+        model.mixer.setSliderValue(1, for: dia, gestureStart: model.mixer.sliderValue(for: dia))
         #expect(model.mixer.volume(for: dia) == 1)
-        let music = try app("Music", in: model)
-        #expect(abs(model.mixer.sliderValue(for: music) - 0.825) < 1e-6)
-    }
-
-    @Test func aStepThatWouldCrossFullVolumeStopsOnIt() throws {
-        let model = PreviewData.model()
-        let music = try app("Music", in: model)
-        model.mixer.changeVolume(of: music, by: -0.5)
-        #expect(model.mixer.volume(for: music) == 1)
-        model.mixer.changeVolume(of: music, by: -0.5)
-        #expect(model.mixer.volume(for: music) == 0.5)
+        model.mixer.setSliderValue(0.5, for: dia, gestureStart: model.mixer.sliderValue(for: dia))
+        #expect(model.mixer.volume(for: dia) == 0.5)
     }
 
     @Test func movingAMutedAppsSliderUnmutesIt() throws {
         let model = PreviewData.model()
         let discord = try app("Discord", in: model)
         #expect(model.mixer.isMuted(discord))
-        model.mixer.setSliderValue(0.3, for: discord)
+        model.mixer.setSliderValue(0.3, for: discord, gestureStart: model.mixer.sliderValue(for: discord))
         #expect(!model.mixer.isMuted(discord))
-        #expect(abs(model.mixer.volume(for: discord) - 0.4) < 1e-6)
+        #expect(abs(model.mixer.volume(for: discord) - 0.3) < 1e-6)
     }
 
     @Test func muteToggles() throws {
@@ -99,12 +110,32 @@ struct MixerTests {
         let model = PreviewData.model()
         let zoom = try app("Zoom", in: model)
         #expect(model.mixer.route(for: zoom) == PreviewData.airPods)
+        #expect(model.mixer.unlistedRoute(for: zoom) == nil)
         model.mixer.setRoute(PreviewData.display, for: zoom)
         #expect(model.mixer.route(for: zoom) == nil)
+        #expect(model.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "display", name: "LG UltraFine", isHidden: true))
         model.mixer.setRoute(PreviewData.klipsch, for: zoom)
         #expect(model.mixer.route(for: zoom) == PreviewData.klipsch)
         model.mixer.setRoute(nil, for: zoom)
         #expect(model.mixer.route(for: zoom) == nil)
+        #expect(model.mixer.unlistedRoute(for: zoom) == nil)
+    }
+
+    @Test func anAppSentToASpeakerThatIsAwayKeepsItsRouteByName() throws {
+        let speakers = PreviewData.speakers, klipsch = PreviewData.klipsch, airPods = PreviewData.airPods
+        var settings = PreviewData.settings
+        settings.ticks = ["klipsch"]
+        settings.appRoutes = ["Dia": "gone"]
+        let store = SettingsStore(preview: settings)
+        let connected = KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: PreviewData.apps, store: store, defaultOutputID: klipsch.id)
+        connected.mixer.setRoute(airPods, for: try app("Zoom", in: connected))
+        connected.rooms.followOutputs(arrivals: [])
+
+        let away = KodoModel(previewOutputs: [speakers, klipsch], apps: PreviewData.apps, store: store, defaultOutputID: klipsch.id)
+        let zoom = try app("Zoom", in: away)
+        #expect(away.mixer.route(for: zoom) == nil)
+        #expect(away.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "airpods", name: airPods.name, isHidden: false), "Its name is kept though it was never ticked")
+        #expect(away.mixer.unlistedRoute(for: try app("Dia", in: away)) == UnlistedRoute(uid: "gone", name: nil, isHidden: false), "Saved before Kodo kept route names")
     }
 
     @Test func eachActionTellsTheAudioWhatChanged() throws {
@@ -115,11 +146,11 @@ struct MixerTests {
         var changes: [AudioChange] = []
         model.mixer.changed = { changes.append($0) }
 
-        model.mixer.setSliderValue(0.3, for: dia)
+        model.mixer.setSliderValue(0.3, for: dia, gestureStart: model.mixer.sliderValue(for: dia))
         #expect(changes == [.mix])
         changes = []
         model.mixer.setRoute(nil, for: zoom)
-        model.mixer.setSliderValue(0.3, for: zoom)
+        model.mixer.setSliderValue(0.3, for: zoom, gestureStart: model.mixer.sliderValue(for: zoom))
         #expect(changes == [.engines, .engines])
         changes = []
         model.mixer.setRoute(PreviewData.klipsch, for: music)
@@ -173,7 +204,7 @@ struct MixerTests {
         let dia = try app("Dia", in: model)
         var changes: [AudioChange] = []
         model.mixer.changed = { changes.append($0) }
-        model.mixer.setSliderValue(VolumeScale.fullPosition, for: dia)
+        model.mixer.setSliderValue(1, for: dia, gestureStart: model.mixer.sliderValue(for: dia))
         #expect(changes == [.mix])
         let deadline = ContinuousClock.now + .seconds(10)
         while model.mixer.adjustedApps.contains(dia), ContinuousClock.now < deadline {

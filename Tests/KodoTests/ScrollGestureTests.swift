@@ -23,4 +23,14 @@ struct ScrollGestureTests {
 
         #expect(gesture.adjusts(phase: [], momentumPhase: []))
     }
+
+    @Test func aSwipeStartsAtItsFirstMovementAndEachWheelClickStartsAfresh() {
+        let gesture = ScrollGesture()
+
+        #expect(gesture.adjusts(phase: .began, momentumPhase: []))
+        #expect(gesture.takesStart(phase: .changed, momentumPhase: []))
+        #expect(!gesture.takesStart(phase: .changed, momentumPhase: []))
+        #expect(!gesture.takesStart(phase: [], momentumPhase: .changed))
+        #expect(gesture.takesStart(phase: [], momentumPhase: []))
+    }
 }

@@ -46,6 +46,21 @@ struct PanelKeyboardTests {
         #expect(model.mixer.isMuted(dia))
     }
 
+    @Test func theKeysSkipAnAwaySpeakerWhoseTickCannotComeOff() async throws {
+        var settings = PreviewData.settings
+        settings.ticks = ["airpods"]
+        settings.speakerNames = ["airpods": PreviewData.airPods.name]
+        let model = KodoModel(previewOutputs: [speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: settings, defaultOutputID: PreviewData.klipsch.id)
+        let dia = try #require(model.mixer.visibleApps.first)
+        let panel = try await show(model)
+        defer { panel.orderOut(nil) }
+        for _ in 0..<(model.devices.listedOutputs.count + 1) {
+            try panel.press(.down)
+        }
+        try panel.press(.return)
+        #expect(model.mixer.isMuted(dia))
+    }
+
     @Test func escapeCloses() async throws {
         var closed = false
         let panel = try await show(PreviewData.model())

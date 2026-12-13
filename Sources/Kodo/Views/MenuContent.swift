@@ -82,7 +82,7 @@ struct MenuContent: View {
                 model.rooms.changeVolume(of: output, by: Float(step))
             }
         }
-        choices += model.rooms.awaySpeakers.map { speaker in
+        choices += model.rooms.awaySpeakers.filter { model.rooms.canUntick($0.uid) }.map { speaker in
             KeyChoice(id: AwaySpeakerRow.id(speaker)) {
                 withAnimation(Design.animation(reducingMotion: reduceMotion)) {
                     model.rooms.untick(speaker.uid)
@@ -91,7 +91,7 @@ struct MenuContent: View {
         }
         if model.alignment.canCalibrate || model.alignment.isCalibrating {
             choices.append(KeyChoice(id: AlignRow.id) {
-                model.alignment.isCalibrating ? model.alignment.cancelCalibration() : model.alignment.calibrate()
+                model.alignment.calibrateOrCancel()
             })
         }
         choices += model.mixer.visibleApps.map { app in

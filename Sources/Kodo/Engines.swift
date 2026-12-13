@@ -120,6 +120,9 @@ final class Engines {
                     bufferFrames: setup.bufferFrames)
                 slots[destination] = Slot(setup: setup, router: router, engine: engine)
                 try engine.start()
+                if case .device(let uid) = destination {
+                    problems.clear(about: .speaker(uid: uid))
+                }
             } catch {
                 slots[destination] = nil
                 if setup.isSync {
@@ -185,6 +188,9 @@ final class Engines {
                     try withExtendedLifetime(retired) {
                         try slot.engine.setTaps(slot.router.taps)
                     }
+                }
+                if case .device(let uid) = destination {
+                    problems.clear(about: .speaker(uid: uid))
                 }
             } catch {
                 problems.show(error.localizedDescription, about: destination.problemSubject)

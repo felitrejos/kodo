@@ -99,6 +99,25 @@ struct RoomsTests {
         model.rooms.defaultOutputMoved(move)
     }
 
+    @Test func aSpeakersProblemGoesOnceItPlays() throws {
+        let model = PreviewData.model(ticks: ["klipsch"])
+        try model.devices.makeDefault(speakers)
+        model.problems.show("Couldn't play here.", about: .speaker(uid: klipsch.uid))
+        model.rooms.followOutputs(arrivals: [klipsch])
+        #expect(model.devices.defaultOutputID == klipsch.id)
+        #expect(model.problems.current == nil)
+
+        model.problems.show("Couldn't play here.", about: .speaker(uid: airPods.uid))
+        try macOSMoves(model, OutputMove(to: klipsch, departed: true))
+        #expect(model.problems.problem(about: .speaker(uid: airPods.uid)) != nil, "Another speaker playing doesn't fix it")
+
+        let arriving = PreviewData.model(ticks: ["airpods"])
+        try arriving.devices.makeDefault(speakers)
+        arriving.problems.show("Couldn't play here.", about: .speaker(uid: airPods.uid))
+        try macOSMoves(arriving, OutputMove(to: airPods, arrived: true))
+        #expect(arriving.problems.current == nil)
+    }
+
     @Test func pickingASpeakerInTheSoundMenuLeavesJustThatOneTicked() throws {
         let model = PreviewData.model()
         try macOSMoves(model, OutputMove(to: airPods))
@@ -286,6 +305,36 @@ struct RoomsTests {
         #expect(model.rooms.volume(for: klipsch) == 1)
     }
 
+    @Test func draggingASpeakerToTheLeftEndMutesItAtTheLevelTheGestureStartedFrom() {
+        let model = PreviewData.model()
+        model.rooms.setVolume(0.02, for: klipsch, gestureStart: 0.6)
+        model.rooms.setVolume(0, for: klipsch, gestureStart: 0.6)
+        #expect(model.rooms.isMuted(klipsch))
+        #expect(model.rooms.volume(for: klipsch) == 0)
+        model.rooms.toggleMute(klipsch)
+        #expect(!model.rooms.isMuted(klipsch))
+        #expect(model.rooms.volume(for: klipsch) == 0.6)
+    }
+
+    @Test func aSpeakerTurnedDownToNothingElsewhereIsMutedAndUnmutingBringsItBack() {
+        let model = PreviewData.model()
+        model.devices.writeVolume(0, to: klipsch)
+        #expect(model.rooms.isMuted(klipsch))
+        model.rooms.toggleMute(klipsch)
+        #expect(!model.rooms.isMuted(klipsch))
+        #expect(model.rooms.volume(for: klipsch) == Rooms.unmutedFromSilence)
+    }
+
+    @Test func aStepUpFromMutedStartsAtTheLeftEnd() throws {
+        let model = PreviewData.model()
+        model.rooms.toggleMute(klipsch)
+        model.rooms.changeVolume(of: klipsch, by: 0.05)
+        #expect(!model.rooms.isMuted(klipsch))
+        #expect(try abs(#require(model.rooms.volume(for: klipsch)) - 0.05) < 0.0001)
+        model.rooms.changeVolume(of: klipsch, by: -0.05)
+        #expect(model.rooms.isMuted(klipsch))
+    }
+
     @Test func aSpeakerTickedAloneHasTheOnlySlider() {
         let model = PreviewData.model(ticks: ["klipsch"])
         #expect(model.rooms.volume(for: klipsch) == 0.6)
@@ -409,8 +458,15 @@ struct RoomsTests {
         #expect(model.devices.defaultOutputID == klipsch.id)
         #expect(model.rooms.holdReason(for: klipsch) == "No engine.")
         #expect(model.rooms.holdReason(for: speakers) == nil)
+        #expect(!model.rooms.isWaiting(klipsch))
+        #expect(model.rooms.isWaiting(speakers))
+        #expect(model.rooms.isWaiting(airPods))
+        #expect(!model.rooms.isWaiting(PreviewData.airPodsMax), "Not ticked, so not waiting to play")
+        #expect(model.rooms.volume(for: klipsch) != nil)
+        #expect(model.rooms.volume(for: speakers) == nil, "Only the lead plays, so only it has a slider")
 
         model.rooms.hide(airPods)
+        #expect(!model.rooms.isWaiting(speakers))
         #expect(model.rooms.outputsInSync == [speakers, klipsch], "Other speakers try again")
         #expect(model.devices.defaultOutputID == PreviewData.kodoOutput.id)
         #expect(model.rooms.holdReason(for: klipsch) == nil)

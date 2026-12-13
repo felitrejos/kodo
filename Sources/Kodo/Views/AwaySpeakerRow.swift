@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A speaker you ticked that isn't connected. It joins in again when it's back; clicking it
-/// takes its tick off, unless it's the only one.
+/// A speaker you ticked that isn't connected, drawn ticked but faded. It joins in again when
+/// it's back; clicking it takes its tick off, unless that's the only tick, when it's no button.
 struct AwaySpeakerRow: View {
     let model: KodoModel
     let speaker: AwaySpeaker
@@ -15,7 +15,8 @@ struct AwaySpeakerRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            SpeakerSymbol(symbol: "speaker.slash", isActive: false)
+            SpeakerSymbol(symbol: AudioDevice.symbolName(named: speaker.name), isActive: true)
+                .opacity(0.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(speaker.name)
                     .truncationMode(.middle)
@@ -27,13 +28,18 @@ struct AwaySpeakerRow: View {
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .panelRow(Self.id(speaker), highlight: $highlight)
+        .panelRow(Self.id(speaker), highlight: canUntick ? $highlight : .constant(nil))
+        .disabled(!canUntick)
         .onTapGesture(perform: untick)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(speaker.name), not connected")
-        .accessibilityHint(model.rooms.canUntick(speaker.uid) ? "Takes its tick off" : "")
-        .accessibilityAddTraits([.isButton, .isSelected])
+        .accessibilityHint(canUntick ? "Takes its tick off" : "")
+        .accessibilityAddTraits(canUntick ? [.isButton, .isSelected] : .isSelected)
         .accessibilityAction { untick() }
+    }
+
+    private var canUntick: Bool {
+        model.rooms.canUntick(speaker.uid)
     }
 
     private func untick() {

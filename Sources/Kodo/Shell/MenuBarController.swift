@@ -35,8 +35,6 @@ final class MenuBarController: NSObject {
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         panel.closes = { [weak self] in self?.close() }
-        panel.opensSettings = { [weak self] in self?.openSettings() }
-        iconMenu.opensSettings = { [weak self] in self?.openSettings() }
         Task { [rooms = model.rooms] in
             var shown: Bool?
             for await muted in Observations({ rooms.isSoundMuted }) where muted != shown {
@@ -66,12 +64,6 @@ final class MenuBarController: NSObject {
             return
         }
         NSMenu.popUpContextMenu(iconMenu.menu, with: event, for: item.button!)
-    }
-
-    private func openSettings() {
-        close()
-        NSApp.activateFromFrontApp()
-        EnvironmentValues().openSettings()
     }
 
     private func open() {
@@ -196,15 +188,5 @@ extension MenuBarController: @MainActor NSStatusItemExpandedInterfaceDelegate {
 
     func statusItemDidEndExpandedInterfaceSession(_ statusItem: NSStatusItem, animated: Bool) {
         hide(animated: animated)
-    }
-}
-
-extension NSApplication {
-    func activateFromFrontApp() {
-        // macOS 26 refuses a plain activate() while another app is active; activating from
-        // that app works.
-        if let front = NSWorkspace.shared.frontmostApplication {
-            NSRunningApplication.current.activate(from: front)
-        }
     }
 }

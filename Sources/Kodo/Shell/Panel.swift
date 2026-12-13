@@ -8,8 +8,6 @@ final class Panel: NSPanel {
 
     /// Told when Escape asks the panel to close.
     var closes: () -> Void = {}
-    /// Told when ⌘, asks for Settings.
-    var opensSettings: () -> Void = {}
 
     override var canBecomeKey: Bool {
         true
@@ -27,14 +25,6 @@ final class Panel: NSPanel {
 
     override func cancelOperation(_ sender: Any?) {
         closes()
-    }
-
-    override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "," else {
-            return super.performKeyEquivalent(with: event)
-        }
-        opensSettings()
-        return true
     }
 
     /// Hangs the panel from the icon, tall enough for `height` of content and its shadow. The

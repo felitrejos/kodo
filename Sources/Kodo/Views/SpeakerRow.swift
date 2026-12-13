@@ -20,13 +20,17 @@ struct SpeakerRow: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(output.name)
                     .truncationMode(.middle)
-                    .opacity(isActive ? 1 : 0.7)
+                    .opacity(isActive && !isWaiting ? 1 : 0.7)
                 if let problem {
                     Text(problem)
                         .font(.subheadline)
                         .foregroundStyle(.orange)
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
+                } else if isWaiting {
+                    Text("Waiting")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 } else if isCuttingOut {
                     Text("Cutting out")
                         .font(.subheadline)
@@ -73,6 +77,7 @@ struct SpeakerRow: View {
             Button("Hide from Kodo", systemImage: "eye.slash", action: hide)
         }
         .animation(Design.animation(reducingMotion: reduceMotion), value: isActive)
+        .animation(Design.animation(reducingMotion: reduceMotion), value: isWaiting)
     }
 
     private var volumeDescription: String {
@@ -90,6 +95,9 @@ struct SpeakerRow: View {
         if let problem {
             return "\(output.name), \(problem)"
         }
+        if isWaiting {
+            return "\(output.name), waiting"
+        }
         return isCuttingOut ? "\(output.name), cutting out" : output.name
     }
 
@@ -97,11 +105,18 @@ struct SpeakerRow: View {
         model.rooms.isTicked(output)
     }
 
+    private var isWaiting: Bool {
+        model.rooms.isWaiting(output)
+    }
+
     private var hint: String {
         guard isActive else {
             return "Plays through it too"
         }
-        return model.rooms.canUntick(output.uid) ? "Stops playing through it" : ""
+        guard model.rooms.canUntick(output.uid) else {
+            return ""
+        }
+        return isWaiting ? "Takes its tick off" : "Stops playing through it"
     }
 
     /// Only while it plays together with others, where the dropouts were heard.
@@ -129,8 +144,8 @@ struct SpeakerRow: View {
         }
     }
 
-    private func setVolume(_ volume: Double) {
-        model.rooms.setVolume(Float(volume), for: output)
+    private func setVolume(_ volume: Double, gestureStart: Double) {
+        model.rooms.setVolume(Float(volume), for: output, gestureStart: Float(gestureStart))
     }
 
     private func toggleMute() {

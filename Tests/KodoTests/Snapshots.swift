@@ -23,6 +23,11 @@ struct Snapshots {
             away.ticks = ["klipsch", "airpods"]
             away.speakerNames = ["airpods": PreviewData.airPods.name]
             try await shot("away-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: away, defaultOutputID: PreviewData.klipsch.id), scheme)
+            away.ticks = ["airpods"]
+            try await shot("away-only-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: away, defaultOutputID: PreviewData.klipsch.id), scheme)
+            let held = PreviewData.model(ticks: ["speakers", "klipsch", "airpods"], kodoOutputStatus: .installed)
+            held.rooms.holdToLead(because: "These speakers couldn't start together.")
+            try await shot("held-\(suffix)", held, scheme)
         }
         let speakerProblem = PreviewData.model()
         speakerProblem.problems.show("Couldn't play here.", about: .speaker(uid: PreviewData.airPods.uid))
@@ -32,21 +37,6 @@ struct Snapshots {
         try await shot("problem-microphone", microphoneProblem, .light)
         try await shot("reduce-transparency", PreviewData.model(), .light, opaque: true) { AnyView($0.environment(\._accessibilityReduceTransparency, true)) }
         try await shot("reduce-motion", PreviewData.model(), .light) { AnyView($0.environment(\._accessibilityReduceMotion, true)) }
-    }
-
-    @Test func settings() async throws {
-        for scheme in [ColorScheme.light, .dark] {
-            let host = NSHostingView(rootView: SettingsView(model: PreviewData.model(kodoOutputStatus: .notInstalled, hiddenApps: ["Zoom"])))
-            let window = NSWindow(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: false)
-            window.appearance = NSAppearance(named: scheme == .light ? .aqua : .darkAqua)
-            window.level = NSWindow.Level(Int(CGWindowLevelForKey(.desktopWindow)) - 1)
-            window.contentView = host
-            window.setContentSize(host.fittingSize)
-            window.orderFrontRegardless()
-            try await Task.sleep(for: .milliseconds(900))
-            try capture(window, as: "settings-\(scheme == .light ? "light" : "dark")")
-            window.orderOut(nil)
-        }
     }
 
     private func shot(_ name: String, _ model: KodoModel, _ scheme: ColorScheme, opaque: Bool = false, downs: Int = 0, environment: (AnyView) -> AnyView = { $0 }) async throws {

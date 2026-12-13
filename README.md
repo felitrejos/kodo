@@ -37,15 +37,15 @@ speakers and set each app's volume.
 - **Align for an exact match.** Speakers line up on their own. Click Align
   Speakers and Kodo plays a short chirp through each one, listens with your
   Mac's microphone, and remembers the result.
-- **A volume for every app.** Mute an app, boost a quiet one up to 200%, or send
-  it to other speakers, like a call on your AirPods.
+- **A volume for every app.** Turn an app down, mute it, or send it to other
+  speakers, like a call on your AirPods.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
 - **Works with the Sound menu.** Pick a speaker there and Kodo plays it alone.
   Add Kodo to the list, and picking it brings back the speakers you last played
   together.
 - **Stays out of the way.** Right-click an app or speaker you never use to hide
-  it; Settings brings it back.
+  it; Show Hidden in the menu bar icon's right-click menu brings it back.
 
 <p align="center">
   <picture>
@@ -86,8 +86,8 @@ with the others.
 was playing to Kodo, it moves to one of your speakers.
 
 **Why does adding Kodo to the Sound menu ask for my password?** It installs a
-small audio driver in a system folder. Add or remove it from Settings or the
-menu bar icon's right-click menu; Kodo restarts afterwards.
+small audio driver in a system folder. Add or remove it from the menu bar
+icon's right-click menu; Kodo restarts afterwards.
 
 ## The name
 

@@ -38,9 +38,11 @@ struct AlignRow: View {
                             .lineLimit(3)
                             .fixedSize(horizontal: false, vertical: true)
                     } else {
-                        Text(note)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                        TimelineView(.everyMinute) { _ in
+                            Text(note)
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                     }
                 }
                 .lineLimit(1)
@@ -52,11 +54,11 @@ struct AlignRow: View {
             }
         }
         .panelRow(Self.id, highlight: $highlight)
-        .onTapGesture(perform: calibrate)
+        .onTapGesture(perform: model.alignment.calibrateOrCancel)
         .help("Times each speaker with a short chirp and your Mac's microphone, then listens to the music every 10 minutes to keep them in step")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
-        .accessibilityAction { calibrate() }
+        .accessibilityAction { model.alignment.calibrateOrCancel() }
         .accessibilityActions {
             if model.alignment.isCalibrating {
                 Button("Cancel", action: cancel)
@@ -83,10 +85,6 @@ struct AlignRow: View {
             return "Aligned"
         }
         return "Aligned \(date.formatted(.relative(presentation: .named)))"
-    }
-
-    private func calibrate() {
-        model.alignment.calibrate()
     }
 
     private func cancel() {

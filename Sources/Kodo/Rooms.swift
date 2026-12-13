@@ -102,6 +102,11 @@ final class Rooms {
         isHeld && output == leadSpeaker ? hold?.reason : nil
     }
 
+    /// Ticked, but silent while its speakers are held to their lead.
+    func isWaiting(_ output: AudioDevice) -> Bool {
+        isHeld && isTicked(output) && output != leadSpeaker
+    }
+
     /// The ticked speakers that are connected right now, in the order Core Audio lists them.
     var activeOutputs: [AudioDevice] {
         devices.listedOutputs.filter(isTicked)
@@ -194,17 +199,26 @@ final class Rooms {
 
     /// The slider value for a speaker row: the speaker's own volume, like Control Center,
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
-    /// volume of its own uses Kodo's. Nil when the row has no slider.
-    /// The output the Mac plays to while no ticked speaker is listed has one too, since
-    /// that's what you hear.
+    /// volume of its own uses Kodo's. Nil when the row has no slider, as for a speaker that
+    /// isn't ticked or is waiting. The output the Mac plays to while no ticked speaker is
+    /// listed has one too, since that's what you hear. Zero while muted, the left end of the
+    /// slider.
     func volume(for output: AudioDevice) -> Float? {
-        let isHeard = isTicked(output) || activeOutputs.isEmpty && output.id == devices.defaultOutputID
-        return isHeard ? devices.volume(of: output) : nil
+        let isHeard = isTicked(output) && !isWaiting(output) || activeOutputs.isEmpty && output.id == devices.defaultOutputID
+        guard isHeard else {
+            return nil
+        }
+        return devices.volume(of: output).map { isMuted(output) ? 0 : $0 }
     }
 
+    /// Muted, or turned all the way down, as the volume keys can: the left end of the
+    /// slider is mute.
     func isMuted(_ output: AudioDevice) -> Bool {
-        devices.isMuted(output)
+        devices.isMuted(output) || devices.volume(of: output) == 0
     }
+
+    /// The level unmuting a speaker that was turned all the way down brings it back to.
+    static let unmutedFromSilence: Float = 0.25
 
     // MARK: - Speakers
 
@@ -306,11 +320,11 @@ final class Rooms {
         }
     }
 
-    /// Keeps the names of the ticked speakers that are here, and of those you last played
-    /// together, for when they're away.
+    /// Keeps the names of the ticked speakers that are here, of those you last played together
+    /// and of those apps are sent to, for when they're away.
     private func rememberNames() {
         let settings = store.settings
-        let kept = settings.ticks.union(settings.lastTogether)
+        let kept = settings.ticks.union(settings.lastTogether).union(settings.appRoutes.values)
         var names = settings.speakerNames.filter { kept.contains($0.key) }
         for output in devices.outputs where kept.contains(output.uid) {
             names[output.uid] = output.name
@@ -340,13 +354,28 @@ final class Rooms {
         return leadSpeaker
     }
 
-    func setVolume(_ volume: Float, for output: AudioDevice) {
+    /// All the way down mutes the speaker, at the level a drag or swipe started from, so
+    /// unmuting brings it back.
+    func setVolume(_ volume: Float, for output: AudioDevice, gestureStart: Float? = nil) {
+        guard volume > 0 else {
+            if !devices.isMuted(output) {
+                volumeKeys.setMute(true, for: output)
+            }
+            if let gestureStart, gestureStart > 0, devices.volume(of: output) != gestureStart {
+                write(gestureStart, to: output)
+            }
+            return
+        }
         // Reaching for the slider means you want to hear it.
         if devices.isMuted(output) {
             volumeKeys.setMute(false, for: output)
         } else if devices.volume(of: output) == volume {
             return
         }
+        write(volume, to: output)
+    }
+
+    private func write(_ volume: Float, to output: AudioDevice) {
         devices.writeVolume(volume, to: output)
         volumeKeys.moved(output) { [weak self] in self?.activeOutputs ?? [] }
     }
@@ -360,7 +389,11 @@ final class Rooms {
     }
 
     func toggleMute(_ output: AudioDevice) {
-        volumeKeys.setMute(!devices.isMuted(output), for: output)
+        if devices.volume(of: output) == 0 {
+            setVolume(Self.unmutedFromSilence, for: output)
+        } else {
+            volumeKeys.setMute(!devices.isMuted(output), for: output)
+        }
     }
 
     // MARK: - Alignment
@@ -421,8 +454,10 @@ final class Rooms {
     /// Follows a move of the Mac's output that Kodo didn't make. macOS moving on from a
     /// speaker that left, or to a ticked one that came back, keeps the ticks and the Mac
     /// playing where they say. Picking Kodo in the Sound menu brings back the speakers you
-    /// last played together, and picking any other speaker plays it alone.
+    /// last played together, and picking any other speaker plays it alone. The speaker the
+    /// Mac moved to plays, so its problem is gone.
     func defaultOutputMoved(_ move: OutputMove) {
+        problems.clear(about: .speaker(uid: move.to.uid))
         if move.departed || (move.arrived && isTicked(move.to)) {
             playWhereTicked()
         } else if move.to == devices.kodoOutput {
@@ -448,10 +483,11 @@ final class Rooms {
     }
 
     /// Switches the Mac on Kodo's own account. A failure belongs to the speaker's row, unless
-    /// it has none: Kodo's own output, or a hidden speaker.
+    /// it has none: Kodo's own output, or a hidden speaker. Success clears the row's problem.
     private func makeDefault(_ output: AudioDevice) {
         do {
             try devices.makeDefault(output)
+            problems.clear(about: .speaker(uid: output.uid))
         } catch where devices.listedOutputs.contains(output) {
             problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
         } catch {

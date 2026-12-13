@@ -75,6 +75,14 @@ struct KodoSettings: Codable, Equatable {
         hiddenOutputs = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenOutputs) ?? []
         appVolumes = try container.decodeIfPresent([String: Float].self, forKey: .appVolumes) ?? [:]
         mutedApps = try container.decodeIfPresent(Set<String>.self, forKey: .mutedApps) ?? []
+        // Saves from 0.4.0 and before kept an app turned all the way down at 0, which is mute
+        // now, and could boost one past full volume, which Kodo no longer does.
+        for (id, volume) in appVolumes where volume == 0 || volume > 1 {
+            appVolumes[id] = nil
+            if volume == 0 {
+                mutedApps.insert(id)
+            }
+        }
         appRoutes = try container.decodeIfPresent([String: String].self, forKey: .appRoutes) ?? [:]
         hiddenApps = try container.decodeIfPresent(Set<String>.self, forKey: .hiddenApps) ?? []
         kodoVolumes = try container.decodeIfPresent([String: Float].self, forKey: .kodoVolumes) ?? [:]

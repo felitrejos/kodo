@@ -35,7 +35,7 @@ enum PreviewData {
         aligned.calibratedAt = .now.addingTimeInterval(-2 * 86_400)
         settings.alignments = [aligned]
         settings.hiddenOutputs = ["display"]
-        settings.appVolumes = ["Dia": 0.45, "Discord": 0.8, "Music": 1.3]
+        settings.appVolumes = ["Dia": 0.45, "Discord": 0.8, "Music": 0.7]
         settings.mutedApps = ["Discord"]
         settings.appRoutes = ["Zoom": "airpods"]
         return settings
