@@ -454,8 +454,10 @@ final class Rooms {
     /// Follows a move of the Mac's output that Kodo didn't make. macOS moving on from a
     /// speaker that left, or to a ticked one that came back, keeps the ticks and the Mac
     /// playing where they say. Picking Kodo in the Sound menu brings back the speakers you
-    /// last played together, and picking any other speaker plays it alone.
+    /// last played together, and picking any other speaker plays it alone. The speaker the
+    /// Mac moved to plays, so its problem is gone.
     func defaultOutputMoved(_ move: OutputMove) {
+        problems.clear(about: .speaker(uid: move.to.uid))
         if move.departed || (move.arrived && isTicked(move.to)) {
             playWhereTicked()
         } else if move.to == devices.kodoOutput {
@@ -481,10 +483,11 @@ final class Rooms {
     }
 
     /// Switches the Mac on Kodo's own account. A failure belongs to the speaker's row, unless
-    /// it has none: Kodo's own output, or a hidden speaker.
+    /// it has none: Kodo's own output, or a hidden speaker. Success clears the row's problem.
     private func makeDefault(_ output: AudioDevice) {
         do {
             try devices.makeDefault(output)
+            problems.clear(about: .speaker(uid: output.uid))
         } catch where devices.listedOutputs.contains(output) {
             problems.show("Couldn't play here.", about: .speaker(uid: output.uid))
         } catch {

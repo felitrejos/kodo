@@ -99,6 +99,25 @@ struct RoomsTests {
         model.rooms.defaultOutputMoved(move)
     }
 
+    @Test func aSpeakersProblemGoesOnceItPlays() throws {
+        let model = PreviewData.model(ticks: ["klipsch"])
+        try model.devices.makeDefault(speakers)
+        model.problems.show("Couldn't play here.", about: .speaker(uid: klipsch.uid))
+        model.rooms.followOutputs(arrivals: [klipsch])
+        #expect(model.devices.defaultOutputID == klipsch.id)
+        #expect(model.problems.current == nil)
+
+        model.problems.show("Couldn't play here.", about: .speaker(uid: airPods.uid))
+        try macOSMoves(model, OutputMove(to: klipsch, departed: true))
+        #expect(model.problems.problem(about: .speaker(uid: airPods.uid)) != nil, "Another speaker playing doesn't fix it")
+
+        let arriving = PreviewData.model(ticks: ["airpods"])
+        try arriving.devices.makeDefault(speakers)
+        arriving.problems.show("Couldn't play here.", about: .speaker(uid: airPods.uid))
+        try macOSMoves(arriving, OutputMove(to: airPods, arrived: true))
+        #expect(arriving.problems.current == nil)
+    }
+
     @Test func pickingASpeakerInTheSoundMenuLeavesJustThatOneTicked() throws {
         let model = PreviewData.model()
         try macOSMoves(model, OutputMove(to: airPods))

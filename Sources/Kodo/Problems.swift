@@ -15,7 +15,7 @@ final class Problems {
     enum Subject: Equatable {
         case speaker(uid: String)
         case align
-        /// Not about any one row: shown under the panel's heading and in Settings.
+        /// Not about any one row: shown under the panel's heading.
         case general
     }
 
@@ -37,5 +37,12 @@ final class Problems {
 
     func clear() {
         current = nil
+    }
+
+    /// Clears the last problem if it belongs in the row for `subject`, which works now.
+    func clear(about subject: Subject) {
+        if problem(about: subject) != nil {
+            current = nil
+        }
     }
 }
