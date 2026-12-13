@@ -110,12 +110,32 @@ struct MixerTests {
         let model = PreviewData.model()
         let zoom = try app("Zoom", in: model)
         #expect(model.mixer.route(for: zoom) == PreviewData.airPods)
+        #expect(model.mixer.unlistedRoute(for: zoom) == nil)
         model.mixer.setRoute(PreviewData.display, for: zoom)
         #expect(model.mixer.route(for: zoom) == nil)
+        #expect(model.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "display", name: "LG UltraFine", isHidden: true))
         model.mixer.setRoute(PreviewData.klipsch, for: zoom)
         #expect(model.mixer.route(for: zoom) == PreviewData.klipsch)
         model.mixer.setRoute(nil, for: zoom)
         #expect(model.mixer.route(for: zoom) == nil)
+        #expect(model.mixer.unlistedRoute(for: zoom) == nil)
+    }
+
+    @Test func anAppSentToASpeakerThatIsAwayKeepsItsRouteByName() throws {
+        let speakers = PreviewData.speakers, klipsch = PreviewData.klipsch, airPods = PreviewData.airPods
+        var settings = PreviewData.settings
+        settings.ticks = ["klipsch"]
+        settings.appRoutes = ["Dia": "gone"]
+        let store = SettingsStore(preview: settings)
+        let connected = KodoModel(previewOutputs: [speakers, klipsch, airPods], apps: PreviewData.apps, store: store, defaultOutputID: klipsch.id)
+        connected.mixer.setRoute(airPods, for: try app("Zoom", in: connected))
+        connected.rooms.followOutputs(arrivals: [])
+
+        let away = KodoModel(previewOutputs: [speakers, klipsch], apps: PreviewData.apps, store: store, defaultOutputID: klipsch.id)
+        let zoom = try app("Zoom", in: away)
+        #expect(away.mixer.route(for: zoom) == nil)
+        #expect(away.mixer.unlistedRoute(for: zoom) == UnlistedRoute(uid: "airpods", name: airPods.name, isHidden: false), "Its name is kept though it was never ticked")
+        #expect(away.mixer.unlistedRoute(for: try app("Dia", in: away)) == UnlistedRoute(uid: "gone", name: nil, isHidden: false), "Saved before Kodo kept route names")
     }
 
     @Test func eachActionTellsTheAudioWhatChanged() throws {

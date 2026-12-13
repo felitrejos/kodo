@@ -2,6 +2,13 @@ import AppKit
 import CoreAudio
 import Observation
 
+/// A speaker an app was sent to that the menu doesn't list now.
+struct UnlistedRoute: Equatable {
+    let uid: String
+    let name: String?
+    let isHidden: Bool
+}
+
 /// Every app with an audio connection, and the volume, mute and speaker you gave it.
 @MainActor
 @Observable
@@ -206,6 +213,18 @@ final class Mixer {
         return devices.listedOutputs.first { $0.uid == uid }
     }
 
+    /// The speaker an app was sent to while it's hidden or not connected. Only routes saved
+    /// before Kodo kept their speaker's name have none.
+    func unlistedRoute(for app: AudioApp) -> UnlistedRoute? {
+        guard let uid = store.settings.appRoutes[app.id], route(for: app) == nil else {
+            return nil
+        }
+        if let hidden = devices.hiddenOutputs.first(where: { $0.uid == uid }) {
+            return UnlistedRoute(uid: uid, name: hidden.name, isHidden: true)
+        }
+        return UnlistedRoute(uid: uid, name: store.settings.speakerNames[uid], isHidden: false)
+    }
+
     /// The left end while muted, where unmuting or a step starts from.
     func sliderValue(for app: AudioApp) -> Double {
         isMuted(app) ? 0 : Double(volume(for: app))
@@ -278,6 +297,9 @@ final class Mixer {
     /// Sends an app to one speaker, or back to wherever Kodo plays with `nil`.
     func setRoute(_ output: AudioDevice?, for app: AudioApp) {
         store.settings.appRoutes[app.id] = output?.uid
+        if let output {
+            store.settings.speakerNames[output.uid] = output.name
+        }
         changed(.engines)
         scheduleRelease(of: app)
     }

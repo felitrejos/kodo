@@ -320,11 +320,11 @@ final class Rooms {
         }
     }
 
-    /// Keeps the names of the ticked speakers that are here, and of those you last played
-    /// together, for when they're away.
+    /// Keeps the names of the ticked speakers that are here, of those you last played together
+    /// and of those apps are sent to, for when they're away.
     private func rememberNames() {
         let settings = store.settings
-        let kept = settings.ticks.union(settings.lastTogether)
+        let kept = settings.ticks.union(settings.lastTogether).union(settings.appRoutes.values)
         var names = settings.speakerNames.filter { kept.contains($0.key) }
         for output in devices.outputs where kept.contains(output.uid) {
             names[output.uid] = output.name
