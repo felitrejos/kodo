@@ -1,4 +1,3 @@
-import KodoCore
 import SwiftUI
 
 struct AppRow: View {
@@ -41,7 +40,6 @@ struct AppRow: View {
                 isMuted: model.mixer.isMuted(app),
                 showsGlyph: true,
                 onToggleMute: toggleMute,
-                marker: VolumeScale.fullPosition,
                 onChange: setVolume)
                 .frame(width: Design.sliderWidth)
         }
@@ -69,8 +67,8 @@ struct AppRow: View {
         model.mixer.toggleMute(app)
     }
 
-    private func setVolume(_ position: Double) {
-        model.mixer.setSliderValue(position, for: app)
+    private func setVolume(_ position: Double, gestureStart: Double) {
+        model.mixer.setSliderValue(position, for: app, gestureStart: gestureStart)
     }
 
     private func adjust(_ direction: AccessibilityAdjustmentDirection) {

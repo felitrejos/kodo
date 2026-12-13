@@ -129,8 +129,8 @@ struct SpeakerRow: View {
         }
     }
 
-    private func setVolume(_ volume: Double) {
-        model.rooms.setVolume(Float(volume), for: output)
+    private func setVolume(_ volume: Double, gestureStart: Double) {
+        model.rooms.setVolume(Float(volume), for: output, gestureStart: Float(gestureStart))
     }
 
     private func toggleMute() {

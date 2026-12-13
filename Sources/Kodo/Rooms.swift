@@ -196,15 +196,23 @@ final class Rooms {
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
     /// volume of its own uses Kodo's. Nil when the row has no slider.
     /// The output the Mac plays to while no ticked speaker is listed has one too, since
-    /// that's what you hear.
+    /// that's what you hear. Zero while muted, the left end of the slider.
     func volume(for output: AudioDevice) -> Float? {
         let isHeard = isTicked(output) || activeOutputs.isEmpty && output.id == devices.defaultOutputID
-        return isHeard ? devices.volume(of: output) : nil
+        guard isHeard else {
+            return nil
+        }
+        return devices.volume(of: output).map { isMuted(output) ? 0 : $0 }
     }
 
+    /// Muted, or turned all the way down, as the volume keys can: the left end of the
+    /// slider is mute.
     func isMuted(_ output: AudioDevice) -> Bool {
-        devices.isMuted(output)
+        devices.isMuted(output) || devices.volume(of: output) == 0
     }
+
+    /// The level unmuting a speaker that was turned all the way down brings it back to.
+    static let unmutedFromSilence: Float = 0.25
 
     // MARK: - Speakers
 
@@ -340,13 +348,28 @@ final class Rooms {
         return leadSpeaker
     }
 
-    func setVolume(_ volume: Float, for output: AudioDevice) {
+    /// All the way down mutes the speaker, at the level a drag or swipe started from, so
+    /// unmuting brings it back.
+    func setVolume(_ volume: Float, for output: AudioDevice, gestureStart: Float? = nil) {
+        guard volume > 0 else {
+            if !devices.isMuted(output) {
+                volumeKeys.setMute(true, for: output)
+            }
+            if let gestureStart, gestureStart > 0, devices.volume(of: output) != gestureStart {
+                write(gestureStart, to: output)
+            }
+            return
+        }
         // Reaching for the slider means you want to hear it.
         if devices.isMuted(output) {
             volumeKeys.setMute(false, for: output)
         } else if devices.volume(of: output) == volume {
             return
         }
+        write(volume, to: output)
+    }
+
+    private func write(_ volume: Float, to output: AudioDevice) {
         devices.writeVolume(volume, to: output)
         volumeKeys.moved(output) { [weak self] in self?.activeOutputs ?? [] }
     }
@@ -360,7 +383,11 @@ final class Rooms {
     }
 
     func toggleMute(_ output: AudioDevice) {
-        volumeKeys.setMute(!devices.isMuted(output), for: output)
+        if devices.volume(of: output) == 0 {
+            setVolume(Self.unmutedFromSilence, for: output)
+        } else {
+            volumeKeys.setMute(!devices.isMuted(output), for: output)
+        }
     }
 
     // MARK: - Alignment

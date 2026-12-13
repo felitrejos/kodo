@@ -1,6 +1,5 @@
 import AppKit
 import CoreAudio
-import KodoCore
 import Observation
 
 /// Every app with an audio connection, and the volume, mute and speaker you gave it.
@@ -186,7 +185,7 @@ final class Mixer {
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id)?.deletingPathExtension().lastPathComponent
     }
 
-    /// The app's gain, from 0 to `VolumeScale.maximum`.
+    /// The app's gain, from 0 to 1, its full volume.
     func volume(for app: AudioApp) -> Float {
         store.settings.appVolumes[app.id] ?? 1
     }
@@ -207,13 +206,14 @@ final class Mixer {
         return devices.listedOutputs.first { $0.uid == uid }
     }
 
+    /// The left end while muted, where unmuting or a step starts from.
     func sliderValue(for app: AudioApp) -> Double {
-        VolumeScale.position(of: volume(for: app))
+        isMuted(app) ? 0 : Double(volume(for: app))
     }
 
     // MARK: - What the engines play
 
-    /// Apps Kodo has to capture: turned down or up, muted, or sent to a speaker.
+    /// Apps Kodo has to capture: turned down, muted, or sent to a speaker.
     var adjustedApps: [AudioApp] {
         apps.filter(isAdjusted)
     }
@@ -229,22 +229,33 @@ final class Mixer {
 
     // MARK: - Actions
 
-    /// Takes the slider's position, 0 to 1, on `VolumeScale`.
-    func setSliderValue(_ position: Double, for app: AudioApp) {
-        setVolume(VolumeScale.gain(at: position), for: app)
+    /// Takes the slider's position, from 0 to 1, as the app's volume. A drag or swipe that
+    /// reaches the left end mutes the app at the level it started from.
+    func setSliderValue(_ position: Double, for app: AudioApp, gestureStart: Double) {
+        let startVolume = Float(gestureStart)
+        if position == 0, startVolume > 0, store.settings.appVolumes[app.id] != startVolume {
+            store.settings.appVolumes[app.id] = startVolume
+        }
+        setVolume(Float(position), for: app)
     }
 
-    /// Moves an app's volume by a step, as the arrow keys and VoiceOver do. A step that would
-    /// cross 100% stops on it, so the app can rest at full volume and go back to macOS.
+    /// Moves an app's volume by a step, as the arrow keys and VoiceOver do. A muted app steps
+    /// from the left end, where its slider shows it.
     func changeVolume(of app: AudioApp, by step: Double) {
-        let volume = volume(for: app)
-        let next = min(max(volume + Float(step), 0), VolumeScale.maximum)
-        setVolume((volume - 1) * (next - 1) < 0 ? 1 : next, for: app)
+        let volume = isMuted(app) ? 0 : volume(for: app)
+        setVolume(min(max(volume + Float(step), 0), 1), for: app)
     }
 
     /// Called for every step of a drag, so it does as little as it can: only an app getting
-    /// its first tap rebuilds anything.
+    /// its first tap rebuilds anything. All the way down mutes the app instead, so unmuting
+    /// brings back the level it had.
     private func setVolume(_ gain: Float, for app: AudioApp) {
+        guard gain > 0 else {
+            if !isMuted(app) {
+                toggleMute(app)
+            }
+            return
+        }
         guard gain != store.settings.appVolumes[app.id] || store.settings.mutedApps.contains(app.id) else {
             return
         }

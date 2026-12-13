@@ -286,6 +286,36 @@ struct RoomsTests {
         #expect(model.rooms.volume(for: klipsch) == 1)
     }
 
+    @Test func draggingASpeakerToTheLeftEndMutesItAtTheLevelTheGestureStartedFrom() {
+        let model = PreviewData.model()
+        model.rooms.setVolume(0.02, for: klipsch, gestureStart: 0.6)
+        model.rooms.setVolume(0, for: klipsch, gestureStart: 0.6)
+        #expect(model.rooms.isMuted(klipsch))
+        #expect(model.rooms.volume(for: klipsch) == 0)
+        model.rooms.toggleMute(klipsch)
+        #expect(!model.rooms.isMuted(klipsch))
+        #expect(model.rooms.volume(for: klipsch) == 0.6)
+    }
+
+    @Test func aSpeakerTurnedDownToNothingElsewhereIsMutedAndUnmutingBringsItBack() {
+        let model = PreviewData.model()
+        model.devices.writeVolume(0, to: klipsch)
+        #expect(model.rooms.isMuted(klipsch))
+        model.rooms.toggleMute(klipsch)
+        #expect(!model.rooms.isMuted(klipsch))
+        #expect(model.rooms.volume(for: klipsch) == Rooms.unmutedFromSilence)
+    }
+
+    @Test func aStepUpFromMutedStartsAtTheLeftEnd() throws {
+        let model = PreviewData.model()
+        model.rooms.toggleMute(klipsch)
+        model.rooms.changeVolume(of: klipsch, by: 0.05)
+        #expect(!model.rooms.isMuted(klipsch))
+        #expect(try abs(#require(model.rooms.volume(for: klipsch)) - 0.05) < 0.0001)
+        model.rooms.changeVolume(of: klipsch, by: -0.05)
+        #expect(model.rooms.isMuted(klipsch))
+    }
+
     @Test func aSpeakerTickedAloneHasTheOnlySlider() {
         let model = PreviewData.model(ticks: ["klipsch"])
         #expect(model.rooms.volume(for: klipsch) == 0.6)

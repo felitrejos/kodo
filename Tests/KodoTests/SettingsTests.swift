@@ -79,6 +79,14 @@ struct SettingsTests {
         #expect(loaded.kodoMutes == ["muted"])
     }
 
+    @Test func anAppSavedAtZeroLoadsMutedAndOneSavedBoostedLoadsAtFullVolume() throws {
+        var saved = KodoSettings()
+        saved.appVolumes = ["Silent": 0, "Quiet": 0.4, "Boosted": 1.6]
+        let loaded = try JSONDecoder().decode(KodoSettings.self, from: JSONEncoder().encode(saved))
+        #expect(loaded.appVolumes == ["Quiet": 0.4])
+        #expect(loaded.mutedApps == ["Silent"])
+    }
+
     @Test func aNewLaunchForgetsWhatWasSetForAHiddenApp() throws {
         var settings = KodoSettings()
         settings.hiddenApps = ["Hidden"]

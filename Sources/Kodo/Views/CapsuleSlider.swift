@@ -8,9 +8,11 @@ struct CapsuleSlider: View {
     /// Shown inside the left end; tapping it calls `onToggleMute`.
     var showsGlyph = false
     var onToggleMute: (() -> Void)?
-    /// A faint tick that drags snap to, such as 100% on a slider that goes up to 200%.
-    var marker: Double?
-    let onChange: (Double) -> Void
+    /// Told each new value, and the value the drag or swipe making it started from.
+    let onChange: (_ value: Double, _ gestureStart: Double) -> Void
+
+    @GestureState private var dragStart: Double?
+    @State private var swipeStart: Double?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -20,7 +22,7 @@ struct CapsuleSlider: View {
         GeometryReader { geometry in
             let width = geometry.size.width
             let minimumFill = showsGlyph ? Design.sliderHeight : Design.sliderHeight / 2
-            let fill = minimumFill + (width - minimumFill) * (isMuted ? 0 : value)
+            let fill = minimumFill + (width - minimumFill) * value
 
             ZStack(alignment: .leading) {
                 Capsule()
@@ -36,20 +38,14 @@ struct CapsuleSlider: View {
                     }
                     .frame(width: fill)
                     .animation(Design.animation(reducingMotion: reduceMotion), value: isMuted)
-                if let marker {
-                    let x = minimumFill + (width - minimumFill) * marker
-                    Capsule()
-                        .fill(fill > x ? Color.black.opacity(0.35) : Color.primary.opacity(0.45))
-                        .frame(width: 2, height: Design.sliderHeight / 2)
-                        .offset(x: x - 1)
-                        .allowsHitTesting(false)
-                }
             }
             .contentShape(.capsule)
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { drag in
-                        onChange(Self.dragValue(atX: drag.location.x, width: width, minimumFill: minimumFill, marker: marker))
+                    .updating($dragStart) { drag, dragStart, _ in
+                        let start = dragStart ?? value
+                        dragStart = start
+                        move(to: Self.dragValue(atX: drag.location.x, width: width, minimumFill: minimumFill), from: start)
                     }
             )
             .overlay(alignment: .leading) {
@@ -72,52 +68,76 @@ struct CapsuleSlider: View {
         }
     }
 
-    /// The value a drag at `x` sets: where the pointer is along the track, landing exactly on
-    /// the marker within a few points of it.
-    static func dragValue(atX x: CGFloat, width: CGFloat, minimumFill: CGFloat, marker: Double?) -> Double {
+    /// The value a drag at `x` sets: where the pointer is along the track.
+    static func dragValue(atX x: CGFloat, width: CGFloat, minimumFill: CGFloat) -> Double {
         let track = max(width - minimumFill, 1)
-        let value = min(max((x - minimumFill) / track, 0), 1)
-        if let marker, abs(value - marker) * track <= Design.markerSnap {
-            return marker
-        }
-        return value
+        return min(max((x - minimumFill) / track, 0), 1)
     }
 
     private func toggleMute() {
         onToggleMute?()
     }
 
-    private func nudge(by delta: Double) {
-        onChange(Self.nudgedValue(from: value, by: delta, marker: marker))
+    private func nudge(by delta: Double, startsGesture: Bool) {
+        let start = startsGesture ? value : swipeStart ?? value
+        swipeStart = start
+        move(to: Self.nudgedValue(from: value, by: delta), from: start)
     }
 
-    /// The value a scroll moves to: along the track, stopping on the marker when it would
-    /// cross it.
-    static func nudgedValue(from value: Double, by delta: Double, marker: Double?) -> Double {
-        let next = min(max(value + delta, 0), 1)
-        if let marker, (value - marker) * (next - marker) < 0 {
-            return marker
+    /// Taps the trackpad on arriving at a stop, which only a finger on it feels.
+    private func move(to next: Double, from gestureStart: Double) {
+        if Self.landsOnStop(from: value, to: next) {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
         }
-        return next
+        onChange(next, gestureStart)
+    }
+
+    /// Whether moving from `value` to `next` arrives at an end.
+    static func landsOnStop(from value: Double, to next: Double) -> Bool {
+        next != value && (next == 0 || next == 1)
+    }
+
+    /// How many waves the playing speaker shows: one in the first third of the track, two in
+    /// the second and three in the last, as in Control Center.
+    static func waves(at level: Double) -> Int {
+        switch level {
+        case ..<(1.0 / 3): 1
+        case ..<(2.0 / 3): 2
+        default: 3
+        }
+    }
+
+    /// The value a scroll moves to: along the track, stopping at the ends.
+    static func nudgedValue(from value: Double, by delta: Double) -> Double {
+        min(max(value + delta, 0), 1)
     }
 }
 
 /// The speaker inside a slider's fill: gray on the white fill, red and slashed when muted.
 /// The muted glyph sits centered, and the playing one starts at the same edge, so the speaker
-/// stays put and its waves reach to the right.
+/// stays put and its waves, one to three as the level rises, reach to the right. One wave is
+/// about as wide as the slash, so the lowest level sits in its bubble as mute does. Only the
+/// waves move between levels: the speaker is always the three-wave symbol, cut after the
+/// waves the level shows. A muted slider's level is 0, so muting pulls the waves in to one
+/// as the slash replaces the speaker, and unmuting lets them out again.
 private struct MuteGlyph: View {
     let isMuted: Bool
     let level: Double
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
             speaker("speaker.slash.fill")
                 .hidden()
                 .overlay(alignment: .leading) {
-                    speaker(isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill", level: isMuted ? nil : level)
+                    speaker(isMuted ? "speaker.slash.fill" : "speaker.wave.3.fill")
                         .foregroundStyle(isMuted ? Color.red : Color.black.opacity(0.6))
                         .contentTransition(.symbolEffect(.replace))
+                        .mask(alignment: .leading) {
+                            Rectangle().frame(width: Self.width(showing: CapsuleSlider.waves(at: level)))
+                        }
+                        .animation(Design.animation(reducingMotion: reduceMotion), value: CapsuleSlider.waves(at: level))
                 }
                 .frame(width: Design.sliderHeight, height: Design.sliderHeight)
                 .contentShape(.rect)
@@ -126,8 +146,17 @@ private struct MuteGlyph: View {
         .help(isMuted ? "Unmute" : "Mute")
     }
 
-    private func speaker(_ name: String, level: Double? = nil) -> some View {
-        Image(systemName: name, variableValue: level)
+    // Cuts fall in the gaps between the 8pt symbol's waves, which end at 8.5, 10.5 and 12.5pt.
+    private static func width(showing waves: Int) -> CGFloat {
+        switch waves {
+        case 1: 8.75
+        case 2: 10.55
+        default: Design.sliderHeight
+        }
+    }
+
+    private func speaker(_ name: String) -> some View {
+        Image(systemName: name)
             .font(.system(size: 8, weight: .semibold))
     }
 }

@@ -37,8 +37,8 @@ speakers and set each app's volume.
 - **Align for an exact match.** Speakers line up on their own. Click Align
   Speakers and Kodo plays a short chirp through each one, listens with your
   Mac's microphone, and remembers the result.
-- **A volume for every app.** Mute an app, boost a quiet one up to 200%, or send
-  it to other speakers, like a call on your AirPods.
+- **A volume for every app.** Turn an app down, mute it, or send it to other
+  speakers, like a call on your AirPods.
 - **A volume for your monitor**, even on HDMI or DisplayPort, where macOS has
   none.
 - **Works with the Sound menu.** Pick a speaker there and Kodo plays it alone.

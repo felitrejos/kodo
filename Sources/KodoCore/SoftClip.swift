@@ -1,7 +1,8 @@
 import Foundation
 
-/// Keeps boosted audio from clipping harshly. Samples below the knee pass through untouched;
-/// above it they bend smoothly towards full scale instead of being cut off flat.
+/// Keeps loud audio, such as a chirp over music, from clipping harshly. Samples below the
+/// knee pass through untouched; above it they bend smoothly towards full scale instead of
+/// being cut off flat.
 public enum SoftClip {
     public static let knee: Float = 0.9
 
