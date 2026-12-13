@@ -53,6 +53,11 @@ final class Alignment {
         calibrationTask?.cancel()
     }
 
+    /// What choosing the Align row does: starts aligning, or stops it while it runs.
+    func calibrateOrCancel() {
+        isCalibrating ? cancelCalibration() : calibrate()
+    }
+
     // MARK: - Sync check
 
     /// Whether a check can run now: aligned speakers playing together, with music to listen to.

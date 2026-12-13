@@ -45,6 +45,7 @@ struct AppRow: View {
                 onChange: setVolume)
                 .frame(width: Design.sliderWidth)
         }
+        .animation(Design.animation(reducingMotion: reduceMotion), value: app.isPlaying)
         .panelRow(Self.id(app), highlight: $highlight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([app.name, app.isPlaying ? "playing" : "paused", model.mixer.route(for: app).map { "on \($0.name)" }].compactMap(\.self).joined(separator: ", "))

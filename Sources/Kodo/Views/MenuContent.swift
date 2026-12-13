@@ -91,7 +91,7 @@ struct MenuContent: View {
         }
         if model.alignment.canCalibrate || model.alignment.isCalibrating {
             choices.append(KeyChoice(id: AlignRow.id) {
-                model.alignment.isCalibrating ? model.alignment.cancelCalibration() : model.alignment.calibrate()
+                model.alignment.calibrateOrCancel()
             })
         }
         choices += model.mixer.visibleApps.map { app in
