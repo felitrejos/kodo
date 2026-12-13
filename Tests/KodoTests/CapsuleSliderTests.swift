@@ -1,5 +1,6 @@
 import Testing
 
+@MainActor
 struct CapsuleSliderTests {
     @Test func aDragGoesWhereThePointerIs() {
         #expect(CapsuleSlider.dragValue(atX: 98, width: 120, minimumFill: 20) == 0.78)
