@@ -102,6 +102,11 @@ final class Rooms {
         isHeld && output == leadSpeaker ? hold?.reason : nil
     }
 
+    /// Ticked, but silent while its speakers are held to their lead.
+    func isWaiting(_ output: AudioDevice) -> Bool {
+        isHeld && isTicked(output) && output != leadSpeaker
+    }
+
     /// The ticked speakers that are connected right now, in the order Core Audio lists them.
     var activeOutputs: [AudioDevice] {
         devices.listedOutputs.filter(isTicked)
@@ -194,11 +199,12 @@ final class Rooms {
 
     /// The slider value for a speaker row: the speaker's own volume, like Control Center,
     /// so it's never a second volume stacked on one you can't see. Only a speaker without a
-    /// volume of its own uses Kodo's. Nil when the row has no slider.
-    /// The output the Mac plays to while no ticked speaker is listed has one too, since
-    /// that's what you hear. Zero while muted, the left end of the slider.
+    /// volume of its own uses Kodo's. Nil when the row has no slider, as for a speaker that
+    /// isn't ticked or is waiting. The output the Mac plays to while no ticked speaker is
+    /// listed has one too, since that's what you hear. Zero while muted, the left end of the
+    /// slider.
     func volume(for output: AudioDevice) -> Float? {
-        let isHeard = isTicked(output) || activeOutputs.isEmpty && output.id == devices.defaultOutputID
+        let isHeard = isTicked(output) && !isWaiting(output) || activeOutputs.isEmpty && output.id == devices.defaultOutputID
         guard isHeard else {
             return nil
         }

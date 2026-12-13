@@ -23,6 +23,11 @@ struct Snapshots {
             away.ticks = ["klipsch", "airpods"]
             away.speakerNames = ["airpods": PreviewData.airPods.name]
             try await shot("away-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: away, defaultOutputID: PreviewData.klipsch.id), scheme)
+            away.ticks = ["airpods"]
+            try await shot("away-only-\(suffix)", KodoModel(previewOutputs: [PreviewData.speakers, PreviewData.klipsch], apps: PreviewData.apps, settings: away, defaultOutputID: PreviewData.klipsch.id), scheme)
+            let held = PreviewData.model(ticks: ["speakers", "klipsch", "airpods"], kodoOutputStatus: .installed)
+            held.rooms.holdToLead(because: "These speakers couldn't start together.")
+            try await shot("held-\(suffix)", held, scheme)
         }
         let speakerProblem = PreviewData.model()
         speakerProblem.problems.show("Couldn't play here.", about: .speaker(uid: PreviewData.airPods.uid))

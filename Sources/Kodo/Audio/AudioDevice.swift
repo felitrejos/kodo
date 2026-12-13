@@ -24,6 +24,12 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
     var isInput: Bool { inputChannels > 0 }
 
     var symbolName: String {
+        Self.symbolName(named: name, transport: transport)
+    }
+
+    /// A speaker's glyph, from its name as for AirPods, else how it connects. One that isn't
+    /// connected, whose connection Kodo doesn't keep, gets a speaker.
+    static func symbolName(named name: String, transport: Transport? = nil) -> String {
         if name.localizedStandardContains("AirPods Max") {
             return "airpodsmax"
         }
@@ -32,7 +38,7 @@ struct AudioDevice: Identifiable, Hashable, Sendable {
         }
         return switch transport {
         case .builtIn: "laptopcomputer"
-        case .bluetooth: "hifispeaker.fill"
+        case .bluetooth, nil: "hifispeaker.fill"
         case .airPlay: "airplayaudio"
         case .usb: "cable.connector"
         case .display: "display"
