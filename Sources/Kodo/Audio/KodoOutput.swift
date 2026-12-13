@@ -40,8 +40,10 @@ enum KodoOutput {
         bundledURL.flatMap(version(at:))
     }
 
-    private static func version(at url: URL) -> String? {
-        Bundle(url: url)?.object(forInfoDictionaryKey: "CFBundleVersion") as? String
+    /// Not `Bundle(url:)`: a second copy of a plug-in with the same factory opens empty.
+    static func version(at url: URL) -> String? {
+        let info = CFBundleCopyInfoDictionaryInDirectory(url as CFURL) as? [String: Any]
+        return info?["CFBundleVersion"] as? String
     }
 
     /// The device, while the driver is loaded.
